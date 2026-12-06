@@ -10,6 +10,7 @@ import {
   QrCode,
   Users,
   ClipboardCheck,
+  MessageSquareText,
   X,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +25,7 @@ export type ActiveTab =
   | 'certificados'
   | 'meus_eventos'
   | 'inscritos_frequencia'
+  | 'feedbacks_eventos'
   | 'moderacao_usuarios'
   | 'moderacao_certificados'
   | 'configuracoes'
@@ -139,6 +141,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label: 'Frequência e Presença',
               icon: ClipboardCheck,
             },
+            {
+              id: 'feedbacks_eventos',
+              label: 'Feedbacks e Avaliações',
+              icon: MessageSquareText,
+            },
           ],
         },
         systemSection,
@@ -162,6 +169,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label: 'Homologar Certificados',
               icon: FileCheck2,
               badge: pendingCertificatesCount,
+            },
+            {
+              id: 'feedbacks_eventos',
+              label: 'Feedbacks e Avaliações',
+              icon: MessageSquareText,
             },
           ],
         },

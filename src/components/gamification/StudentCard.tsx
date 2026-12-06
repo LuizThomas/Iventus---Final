@@ -42,7 +42,7 @@ const DivisionCrestSvg: React.FC<{ division: DivisionDefinition }> = ({ division
   return (
     <svg
       viewBox="0 0 120 130"
-      className="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-[0_10px_18px_rgba(0,0,0,0.6)] select-none"
+      className="w-16 h-16 sm:w-20 sm:h-20 drop-shadow-[0_8px_14px_rgba(0,0,0,0.55)] select-none"
       aria-hidden="true"
     >
       <defs>
@@ -243,7 +243,7 @@ export const StudentCard: React.FC<StudentCardProps> = ({
     .join('');
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* 3D Perspective Container */}
       <div className="[perspective:1100px]">
         <div
@@ -251,28 +251,28 @@ export const StudentCard: React.FC<StudentCardProps> = ({
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           style={{
-            transform: `rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg) scale(${tilt.active ? 1.018 : 1})`,
+            transform: `rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg) scale(${tilt.active ? 1.014 : 1})`,
           }}
-          className={`relative rounded-[22px] p-[3px] bg-gradient-to-br ${division.outerBorderGradient} ${division.glowShadow} transition-transform duration-200 ease-out will-change-transform select-none`}
+          className={`relative rounded-[20px] p-[2.5px] bg-gradient-to-br ${division.outerBorderGradient} ${division.glowShadow} transition-transform duration-200 ease-out will-change-transform select-none`}
         >
           {/* Specular Foil Glare Overlay */}
           <div
             aria-hidden="true"
             style={{
-              opacity: tilt.active ? 0.24 : 0.08,
+              opacity: tilt.active ? 0.22 : 0.08,
               background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, rgba(255,255,255,0.9), transparent 55%)`,
             }}
-            className="pointer-events-none absolute inset-0 rounded-[22px] transition-opacity duration-300 z-20"
+            className="pointer-events-none absolute inset-0 rounded-[20px] transition-opacity duration-300 z-20"
           />
 
           {/* Inner Dark Metallic Card Face */}
           <div
-            className={`relative rounded-[19px] bg-gradient-to-b ${division.innerSurfaceGradient} text-white overflow-hidden border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] iv-holo-sheen`}
+            className={`relative rounded-[17.5px] bg-gradient-to-b ${division.innerSurfaceGradient} text-white overflow-hidden border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] iv-holo-sheen`}
           >
             {/* Subtle Metallic Grid Pattern */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-[0.07]"
+              className="pointer-events-none absolute inset-0 opacity-[0.06]"
               style={{
                 backgroundImage:
                   'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.7) 1px, transparent 0)',
@@ -280,45 +280,36 @@ export const StudentCard: React.FC<StudentCardProps> = ({
               }}
             />
 
-            {/* 1. CABEÇALHO DA CARTA: Nome completo do aluno em destaque */}
+            {/* 1. CABEÇALHO DA CARTA */}
             <div
-              className={`relative px-4 ${compact ? 'py-2.5' : 'py-3'} bg-gradient-to-r ${division.headerGradient} border-b border-white/25 flex items-center justify-between gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]`}
+              className={`relative px-3.5 py-2 bg-gradient-to-r ${division.headerGradient} border-b border-white/25 flex items-center justify-between gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]`}
             >
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/85 leading-none drop-shadow-xs">
+                <p className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-white/85 leading-none">
                   {user.perfil === 'PROFESSOR'
                     ? 'Carta do Docente · IFCE'
                     : user.perfil === 'ADMINISTRADOR'
                     ? 'Carta da Coordenação · IFCE'
                     : 'Carta do Participante · IFCE'}
                 </p>
-                <h3
-                  className={`font-display ${
-                    compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
-                  } font-extrabold text-white tracking-tight truncate mt-0.5 drop-shadow-sm`}
-                >
+                <h3 className="font-display text-sm sm:text-base font-extrabold text-white tracking-tight truncate mt-0.5 drop-shadow-xs">
                   {user.nome || 'Estudante IFCE'}
                 </h3>
               </div>
-              <div className="px-2.5 py-1 rounded-lg bg-slate-950/55 backdrop-blur-xs border border-white/30 font-mono text-xs font-extrabold tabular-nums shrink-0 shadow-xs">
+              <div className="px-2 py-0.5 rounded-md bg-slate-950/55 backdrop-blur-xs border border-white/30 font-mono text-[11px] font-extrabold tabular-nums shrink-0 shadow-xs">
                 Nv. {gamification.level}
               </div>
             </div>
 
-            {/* 2. BLOCO SUPERIOR: Esquerda Foto/Avatar | Direita 2 Insígnias/Títulos */}
-            <div
-              className={`relative grid grid-cols-12 items-center gap-3 ${
-                compact ? 'p-3.5' : 'p-4 sm:p-5'
-              }`}
-            >
-              {/* Esquerda: Avatar / Foto */}
-              <div className="col-span-4 flex justify-center">
+            {/* 2. BLOCO SUPERIOR: Avatar + 2 Insígnias */}
+            <div className="relative flex items-center gap-3 p-3">
+              <div className="shrink-0">
                 <div
                   className={`relative ${
-                    compact ? 'w-16 h-16 sm:w-20 sm:h-20' : 'w-20 h-20 sm:w-24 sm:h-24'
-                  } rounded-2xl p-[2.5px] bg-gradient-to-br ${division.outerBorderGradient} shadow-lg`}
+                    compact ? 'w-14 h-14 sm:w-16 sm:h-16' : 'w-16 h-16 sm:w-18 sm:h-18'
+                  } rounded-xl p-[2px] bg-gradient-to-br ${division.outerBorderGradient} shadow-md`}
                 >
-                  <div className="w-full h-full rounded-[13px] bg-slate-900 overflow-hidden flex items-center justify-center">
+                  <div className="w-full h-full rounded-[10px] bg-slate-900 overflow-hidden flex items-center justify-center">
                     {user.foto_perfil ? (
                       <img
                         src={user.foto_perfil}
@@ -327,39 +318,38 @@ export const StudentCard: React.FC<StudentCardProps> = ({
                         className="w-full h-full object-cover"
                       />
                     ) : initials ? (
-                      <span className="text-xl sm:text-2xl font-extrabold text-white/90 tracking-tight">
+                      <span className="text-lg sm:text-xl font-extrabold text-white/90 tracking-tight">
                         {initials}
                       </span>
                     ) : (
-                      <UserIcon className="w-10 h-10 text-slate-400" />
+                      <UserIcon className="w-8 h-8 text-slate-400" />
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Direita: 2 Insígnias / Títulos conquistados */}
-              <div className="col-span-8 space-y-2 min-w-0">
+              <div className="flex-1 space-y-1.5 min-w-0">
                 {gamification.insignias.map((insignia, idx) => {
                   const style = getInsigniaStyle(insignia.tier);
                   return (
                     <div
                       key={`${insignia.title}-${idx}`}
-                      className={`px-2.5 py-2 rounded-xl border backdrop-blur-sm flex items-center gap-2.5 ${style.box}`}
+                      className={`px-2.5 py-1.5 rounded-lg border backdrop-blur-sm flex items-center gap-2 ${style.box}`}
                     >
                       <div
-                        className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${style.iconWrap}`}
+                        className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${style.iconWrap}`}
                       >
                         {idx === 0 ? (
-                          <Medal className="w-4 h-4" />
+                          <Medal className="w-3.5 h-3.5" />
                         ) : (
-                          <Award className="w-4 h-4" />
+                          <Award className="w-3.5 h-3.5" />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold leading-tight truncate">
+                        <p className="text-[11px] font-bold leading-tight truncate">
                           {insignia.title}
                         </p>
-                        <p className="text-[10px] opacity-80 leading-tight truncate mt-0.5">
+                        <p className="text-[9.5px] opacity-80 leading-tight truncate">
                           {insignia.subtitle}
                         </p>
                       </div>
@@ -369,137 +359,109 @@ export const StudentCard: React.FC<StudentCardProps> = ({
               </div>
             </div>
 
-            {/* 3. FAIXA CENTRAL: Barra escura com Nome da Divisão à esquerda e Ícone Emblemático à direita */}
+            {/* 3. FAIXA CENTRAL */}
             <div
-              className={`relative px-4 py-2 bg-gradient-to-r ${division.centralBandGradient} border-y border-white/20 flex items-center justify-between gap-2 shadow-inner`}
+              className={`relative px-3.5 py-1.5 bg-gradient-to-r ${division.centralBandGradient} border-y border-white/20 flex items-center justify-between gap-2 shadow-inner`}
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <span
                   className={`w-2 h-2 rounded-full bg-gradient-to-r ${division.outerBorderGradient} shrink-0`}
                   aria-hidden="true"
                 />
                 <span
-                  className={`text-xs sm:text-sm font-extrabold tracking-wide uppercase truncate ${division.accentText}`}
+                  className={`text-[11px] sm:text-xs font-extrabold tracking-wide uppercase truncate ${division.accentText}`}
                 >
                   {division.name}
                 </span>
               </div>
               <div
-                className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/10 border border-white/15 ${division.badgeText} shrink-0`}
+                className={`flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 border border-white/15 ${division.badgeText} shrink-0`}
               >
-                <DivisionBandIcon divisionId={division.id} className="w-4 h-4" />
+                <DivisionBandIcon divisionId={division.id} className="w-3.5 h-3.5" />
                 <span className="text-[10px] font-bold tabular-nums uppercase">
                   {division.shortName}
                 </span>
               </div>
             </div>
 
-            {/* 4. BLOCO INFERIOR: Esquerda Brasão + Pílulas de Rank | Direita 4 Estatísticas Coloridas */}
-            <div
-              className={`relative grid grid-cols-1 sm:grid-cols-12 gap-4 items-center ${
-                compact ? 'p-3.5' : 'p-4 sm:p-5'
-              }`}
-            >
-              {/* Bloco Inferior Esquerdo: Brasão grande + Pílulas de Patente e Nível */}
-              <div className="sm:col-span-5 flex flex-col items-center justify-center gap-2.5 sm:border-r sm:border-white/10 sm:pr-3">
+            {/* 4. BLOCO INFERIOR: Brasão + Grade 2x2 Compacta */}
+            <div className="relative grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-3">
+              <div className="sm:col-span-4 flex flex-row sm:flex-col items-center justify-center gap-2 sm:border-r sm:border-white/10 sm:pr-2.5">
                 <DivisionCrestSvg division={division} />
-
-                <div className="flex flex-wrap items-center justify-center gap-1.5 w-full">
-                  <span className="px-2.5 py-1 rounded-full bg-slate-950/85 border border-white/25 font-mono text-[11px] font-extrabold tabular-nums text-white shadow-sm whitespace-nowrap">
-                    Nível {gamification.level}
+                <div className="flex flex-wrap items-center justify-center gap-1">
+                  <span className="px-2 py-0.5 rounded-md bg-slate-950/85 border border-white/20 font-mono text-[10px] font-bold tabular-nums text-white whitespace-nowrap">
+                    Nv. {gamification.level}
                   </span>
                   <span
-                    className={`px-2.5 py-1 rounded-full bg-slate-950/85 border border-white/25 font-mono text-[11px] font-extrabold tabular-nums ${division.accentText} shadow-sm whitespace-nowrap`}
+                    className={`px-2 py-0.5 rounded-md bg-slate-950/85 border border-white/20 font-mono text-[10px] font-bold tabular-nums ${division.accentText} whitespace-nowrap`}
                   >
                     {division.shortName}
                   </span>
                 </div>
               </div>
 
-              {/* Bloco Inferior Direito: 4 Estatísticas com Ícones Coloridos */}
-              <div className="sm:col-span-7 grid grid-cols-1 gap-2">
-                {/* 1. Nível e XP Total */}
-                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.07] border border-white/15 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                  <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
-                    <Zap className="w-4 h-4" />
+              <div className="sm:col-span-8 grid grid-cols-2 gap-1.5">
+                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.07] border border-white/15">
+                  <div className="w-6 h-6 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                    <Zap className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] text-slate-300/90 font-medium leading-none">
-                      Nível & Experiência
-                    </p>
-                    <p className="font-mono text-xs font-extrabold tabular-nums text-white mt-1 truncate">
-                      Nível {gamification.level} • {gamification.xpTotal.toLocaleString('pt-BR')} XP
+                    <p className="text-[9.5px] text-slate-300/85 leading-none">Experiência</p>
+                    <p className="font-mono text-[11px] font-extrabold tabular-nums text-white mt-0.5 truncate">
+                      {gamification.xpTotal.toLocaleString('pt-BR')} XP
                     </p>
                   </div>
                 </div>
 
-                {/* 2. Eventos Concluídos */}
-                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.07] border border-white/15 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                  <div className="w-7 h-7 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center shrink-0">
-                    <CalendarCheck2 className="w-4 h-4" />
+                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.07] border border-white/15">
+                  <div className="w-6 h-6 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center shrink-0">
+                    <CalendarCheck2 className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] text-slate-300/90 font-medium leading-none">
-                      Eventos Concluídos
-                    </p>
-                    <p className="font-mono text-xs font-extrabold tabular-nums text-white mt-1 truncate">
-                      {gamification.eventosConcluidos}{' '}
-                      {gamification.eventosConcluidos === 1 ? 'evento' : 'eventos'}
+                    <p className="text-[9.5px] text-slate-300/85 leading-none">Eventos</p>
+                    <p className="font-mono text-[11px] font-extrabold tabular-nums text-white mt-0.5 truncate">
+                      {gamification.eventosConcluidos} concluídos
                     </p>
                   </div>
                 </div>
 
-                {/* 3. Certificados Liberados */}
-                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.07] border border-white/15 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0">
-                    <Award className="w-4 h-4" />
+                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.07] border border-white/15">
+                  <div className="w-6 h-6 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0">
+                    <Award className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] text-slate-300/90 font-medium leading-none">
-                      Certificados Liberados
-                    </p>
-                    <p className="font-mono text-xs font-extrabold tabular-nums text-white mt-1 truncate">
-                      {gamification.certificadosLiberados}{' '}
-                      {gamification.certificadosLiberados === 1 ? 'certificado' : 'certificados'}
+                    <p className="text-[9.5px] text-slate-300/85 leading-none">Certificados</p>
+                    <p className="font-mono text-[11px] font-extrabold tabular-nums text-white mt-0.5 truncate">
+                      {gamification.certificadosLiberados} liberados
                     </p>
                   </div>
                 </div>
 
-                {/* 4. Horas Complementares / Streak */}
-                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.07] border border-white/15 backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                  <div className="w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-300 flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.07] border border-white/15">
+                  <div className="w-6 h-6 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-300 flex items-center justify-center shrink-0">
                     {gamification.streak > 0 ? (
-                      <Flame className="w-4 h-4" />
+                      <Flame className="w-3.5 h-3.5" />
                     ) : (
-                      <Clock className="w-4 h-4" />
+                      <Clock className="w-3.5 h-3.5" />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] text-slate-300/90 font-medium leading-none">
-                      Horas & Sequência
-                    </p>
-                    <p className="font-mono text-xs font-extrabold tabular-nums text-white mt-1 truncate">
-                      {gamification.horasComplementares}h • Streak {gamification.streak}x
+                    <p className="text-[9.5px] text-slate-300/85 leading-none">Horas & Streak</p>
+                    <p className="font-mono text-[11px] font-extrabold tabular-nums text-white mt-0.5 truncate">
+                      {gamification.horasComplementares}h · {gamification.streak}x
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* 4.5. SELOS EM DESTAQUE NA CARTA (5 SLOTS) */}
-            <div className={`relative px-4 ${compact ? 'pb-3.5' : 'pb-4'} pt-1`}>
-              <div className="rounded-2xl bg-black/35 border border-white/15 p-2.5 sm:p-3 backdrop-blur-xs">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-200 truncate">
-                      Selos em Destaque ({gamification.cardBadgeSlots.filter((s) => s.displayRank > 0).length}/5)
-                    </p>
-                    <p className="text-[9px] text-slate-400 truncate">
-                      {gamification.hasCustomCardBadges
-                        ? 'Seleção fixa · evolui ao subir de Rank'
-                        : 'Automático · exibe seus selos mais recentes'}
-                    </p>
-                  </div>
+            {/* 4.5. SELOS EM DESTAQUE NA CARTA (5 SLOTS COMPACTOS) */}
+            <div className="relative px-3 pb-2.5">
+              <div className="rounded-xl bg-black/35 border border-white/15 p-2 backdrop-blur-xs">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-slate-200 truncate">
+                    Selos ({gamification.cardBadgeSlots.filter((s) => s.displayRank > 0).length}/5)
+                  </p>
                   {onUpdateCardBadges && (
                     <button
                       type="button"
@@ -507,19 +469,23 @@ export const StudentCard: React.FC<StudentCardProps> = ({
                         e.stopPropagation();
                         setPickerOpen(true);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-bold text-white flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                      className="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-bold text-white flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                     >
                       <SlidersHorizontal className="w-3 h-3" />
-                      <span>Escolher 5</span>
+                      <span>Escolher</span>
                     </button>
                   )}
                 </div>
 
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-5 gap-1">
                   {gamification.cardBadgeSlots.map((slot) => {
                     const fam = slot.family;
                     const unlocked = slot.displayRank > 0 && fam !== null;
-                    const rankLabel = unlocked ? `Rank ${ROMAN_RANKS[slot.displayRank - 1]}` : fam ? 'Bloq.' : 'Vazio';
+                    const rankLabel = unlocked
+                      ? ROMAN_RANKS[slot.displayRank - 1]
+                      : fam
+                      ? 'Bloq.'
+                      : 'Vazio';
 
                     return (
                       <button
@@ -529,10 +495,10 @@ export const StudentCard: React.FC<StudentCardProps> = ({
                         onClick={() => onUpdateCardBadges && setPickerOpen(true)}
                         title={
                           fam
-                            ? `${fam.title} · ${unlocked ? rankLabel : 'Ainda não desbloqueado'}`
+                            ? `${fam.title} · ${unlocked ? `Rank ${rankLabel}` : 'Ainda não desbloqueado'}`
                             : 'Slot disponível — clique para escolher um selo'
                         }
-                        className={`relative rounded-xl border p-1.5 flex flex-col items-center justify-center transition-all min-h-[68px] ${
+                        className={`relative rounded-lg border p-1 flex flex-col items-center justify-center transition-all min-h-[54px] ${
                           unlocked
                             ? 'bg-gradient-to-b from-[#16273c]/95 to-[#0b1320]/95 border-sky-400/30 shadow-xs hover:border-white/40'
                             : 'bg-slate-950/65 border-dashed border-white/15 hover:border-white/30'
@@ -549,27 +515,22 @@ export const StudentCard: React.FC<StudentCardProps> = ({
                                 size="xs"
                               />
                               {!unlocked && (
-                                <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-slate-950 border border-white/20 flex items-center justify-center">
+                                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-slate-950 border border-white/20 flex items-center justify-center">
                                   <Lock className="w-2 h-2 text-slate-400" />
                                 </span>
                               )}
                             </div>
-                            <span className="text-[8.5px] font-bold text-white/95 truncate max-w-full mt-1 leading-none">
+                            <span className="text-[8px] font-bold text-white/95 truncate max-w-full mt-0.5 leading-none">
                               {fam.title}
                             </span>
-                            <span className="text-[8px] font-mono text-slate-300/80 leading-none mt-0.5">
-                              {rankLabel}
+                            <span className="text-[7.5px] font-mono text-slate-300/80 leading-none mt-0.5">
+                              {unlocked ? `Rk ${rankLabel}` : rankLabel}
                             </span>
                           </>
                         ) : (
-                          <>
-                            <div className="w-7 h-7 rounded-full border border-dashed border-white/15 flex items-center justify-center text-slate-500">
-                              <Lock className="w-3 h-3 opacity-60" />
-                            </div>
-                            <span className="text-[8px] font-semibold text-slate-500 mt-1 leading-none">
-                              Slot {slot.slotIndex + 1}
-                            </span>
-                          </>
+                          <div className="w-6 h-6 rounded-full border border-dashed border-white/15 flex items-center justify-center text-slate-500">
+                            <Lock className="w-2.5 h-2.5 opacity-60" />
+                          </div>
                         )}
                       </button>
                     );
@@ -579,9 +540,9 @@ export const StudentCard: React.FC<StudentCardProps> = ({
             </div>
 
             {/* 5. RODAPÉ DA CARTA */}
-            <div className="relative px-4 py-2 bg-black/55 border-t border-white/15 text-center">
-              <p className="text-[10px] font-semibold tracking-wider text-slate-300/90">
-                2026 - © Projeto-LDS Collector Cards
+            <div className="relative px-3.5 py-1.5 bg-black/55 border-t border-white/15 text-center">
+              <p className="text-[9.5px] font-semibold tracking-wider text-slate-300/90">
+                2026 - © IFCE Iventus Collector Cards
               </p>
             </div>
           </div>
@@ -607,7 +568,7 @@ export const StudentCard: React.FC<StudentCardProps> = ({
 
       {/* Subtle Progress Strip + Division Ladder Toggle below the collectible card */}
       {showProgressFooter && (
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-3.5 shadow-xl shadow-slate-900/[0.04] dark:shadow-black/25 space-y-2.5">
+        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-3 shadow-xl shadow-slate-900/[0.04] dark:shadow-black/25 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-bold text-slate-800 dark:text-slate-100">
               {gamification.nextDivision

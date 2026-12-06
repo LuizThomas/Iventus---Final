@@ -30,9 +30,20 @@ function isProductionEnv(): boolean {
   return process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
 }
 
+function cleanEnvValue(value?: string): string {
+  if (!value) return '';
+  let trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function isValidEnvValue(value?: string): value is string {
-  if (!value) return false;
-  const trimmed = value.trim();
+  const trimmed = cleanEnvValue(value);
   if (!trimmed) return false;
   const lower = trimmed.toLowerCase();
   return (
@@ -44,24 +55,60 @@ function isValidEnvValue(value?: string): value is string {
   );
 }
 
+function parseSenderAddress(rawAddress: string, explicitName?: string): {
+  email: string;
+  name: string;
+} | null {
+  const clean = cleanEnvValue(rawAddress);
+  if (!clean) return null;
+
+  const angleMatch = clean.match(/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/);
+  const email = (angleMatch ? angleMatch[2] : clean).trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return null;
+  }
+
+  const parsedName = angleMatch?.[1]?.replace(/^["']|["']$/g, '').trim();
+  const cleanExplicit = cleanEnvValue(explicitName);
+  return {
+    email,
+    name: cleanExplicit || parsedName || 'Projeto-LDS',
+  };
+}
+
 function getBrevoConfig(): {
   apiKey: string;
   senderEmail: string;
   senderName: string;
 } | null {
-  const apiKey = process.env.BREVO_API_KEY;
-  const senderEmail = process.env.EMAIL_FROM_ADDRESS;
-  const senderName = process.env.EMAIL_FROM_NAME?.trim() || 'Projeto-LDS';
+  const apiKey = cleanEnvValue(process.env.BREVO_API_KEY);
+  const rawSenderCandidates = [
+    process.env.EMAIL_FROM_ADDRESS,
+    process.env.EMAIL_FROM,
+    process.env.BREVO_SENDER_EMAIL,
+    process.env.SMTP_FROM,
+    process.env.SMTP_USER,
+  ];
+  const senderNameInput =
+    cleanEnvValue(process.env.EMAIL_FROM_NAME) || cleanEnvValue(process.env.BREVO_SENDER_NAME);
 
-  if (!isValidEnvValue(apiKey) || !isValidEnvValue(senderEmail)) {
+  if (!isValidEnvValue(apiKey)) {
     return null;
   }
 
-  return {
-    apiKey: apiKey.trim(),
-    senderEmail: senderEmail.trim(),
-    senderName,
-  };
+  for (const candidate of rawSenderCandidates) {
+    if (!isValidEnvValue(candidate)) continue;
+    const parsed = parseSenderAddress(candidate, senderNameInput);
+    if (parsed) {
+      return {
+        apiKey,
+        senderEmail: parsed.email,
+        senderName: parsed.name,
+      };
+    }
+  }
+
+  return null;
 }
 
 export function resolvePublicBaseUrl(requestBaseUrl?: string): string {
@@ -269,17 +316,23 @@ function buildPasswordResetEmailHtml(params: {
                         ${escapeHtml(resetCode)}
                       </div>
                     </div>
-                    <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px 0;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px 0;">
                       <tr>
-                        <td style="border-radius:10px;background-color:#16a34a;">
-                          <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">
+                        <td align="center" style="border-radius:10px;background-color:#16a34a;">
+                          <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 28px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">
                             Definir nova senha
                           </a>
                         </td>
                       </tr>
                     </table>
+                    <p style="margin:0 0 10px 0;font-size:12px;line-height:1.5;color:#64748b;">
+                      Caso o botão acima não funcione, copie e cole este link no navegador:
+                    </p>
+                    <p style="margin:0 0 24px 0;padding:12px;background-color:#f1f5f9;border-radius:8px;font-size:12px;word-break:break-all;color:#334155;font-family:monospace;">
+                      ${safeUrl}
+                    </p>
                     <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;border-top:1px solid #e2e8f0;padding-top:16px;">
-                      Este código expira em <strong>${expiresInMinutes} minutos</strong>. Caso você não tenha solicitado, desconsidere esta mensagem.
+                      Este código e link expiram em <strong>${expiresInMinutes} minutos</strong>. Caso você não tenha solicitado, desconsidere esta mensagem.
                     </p>
                   </td>
                 </tr>
@@ -437,8 +490,11 @@ async function dispatchEmail(params: {
 
   // In production, require a configured email provider unless sandbox fallback is explicitly allowed
   if (isProductionEnv() && process.env.ALLOW_ETHEREAL_FALLBACK !== 'true') {
+    const hasBrevoKey = isValidEnvValue(process.env.BREVO_API_KEY);
     const err = new Error(
-      'Serviço de envio de e-mails não configurado no servidor (defina BREVO_API_KEY e EMAIL_FROM_ADDRESS, ou SMTP_HOST/SMTP_USER/SMTP_PASS no painel da Vercel).'
+      hasBrevoKey
+        ? 'Serviço de envio de e-mails incompleto no servidor: BREVO_API_KEY está definida, mas falta definir um remetente válido em EMAIL_FROM_ADDRESS no painel da Vercel.'
+        : 'Serviço de envio de e-mails não configurado no servidor (defina BREVO_API_KEY e EMAIL_FROM_ADDRESS no painel da Vercel).'
     );
     (err as any).statusCode = 503;
     (err as any).errorCode = 'EMAIL_PROVIDER_NOT_CONFIGURED';
@@ -540,7 +596,7 @@ export async function sendPasswordResetEmail(params: {
 }): Promise<EmailSendResult> {
   const { toEmail, nome, rawToken, resetCode, baseUrl } = params;
   const origin = resolvePublicBaseUrl(baseUrl);
-  const resetUrl = `${origin}/?reset_token=${encodeURIComponent(rawToken)}`;
+  const resetUrl = `${origin}/reset-password?token=${encodeURIComponent(rawToken)}`;
 
   if (getConfiguredEmailProvider() === 'ethereal_sandbox' && !isProductionEnv()) {
     console.warn(

@@ -35,6 +35,7 @@ import {
 import {
   cancelEventInscription,
   createEvent,
+  deleteEvent,
   getEventInscriptionsForAttendance,
   getWorkspaceDataForUser,
   inscribeInEvent,
@@ -108,7 +109,7 @@ apiRouter.use((req: Request, res: Response, next: NextFunction) => {
     return next();
   }
 
-  return express.json({ limit: '3mb' })(req, res, next);
+  return express.json({ limit: '4mb' })(req, res, next);
 });
 
 // 1. Health & Diagnostics
@@ -413,6 +414,20 @@ apiRouter.patch('/events/:id', async (req: Request, res: Response) => {
     return res.status(200).json({ success: true, evento: updated });
   } catch (err: any) {
     return sendError(res, err, 'Erro ao atualizar evento.');
+  }
+});
+
+apiRouter.delete('/events/:id', async (req: Request, res: Response) => {
+  try {
+    const staffUser = await requireStaffUser(req);
+    const eventoId = Number(req.params.id);
+    if (!Number.isFinite(eventoId)) {
+      return res.status(400).json({ success: false, message: 'ID de evento inválido.' });
+    }
+    const result = await deleteEvent(staffUser, eventoId);
+    return res.status(200).json(result);
+  } catch (err: any) {
+    return sendError(res, err, 'Erro ao excluir evento.');
   }
 });
 

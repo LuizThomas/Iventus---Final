@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Usuario, PerfilUsuario, StatusConta } from '../../types';
 import {
   Users,
@@ -759,12 +760,12 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                          user.email_verificado !== false
+                          user.email_verificado === true
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-sky-700 dark:text-sky-400'
                         }`}
                       >
-                        {user.email_verificado !== false ? (
+                        {user.email_verificado === true ? (
                           <>
                             <MailCheck className="w-3.5 h-3.5" />
                             <span>Verificado</span>
@@ -869,7 +870,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-xs whitespace-nowrap">
-                          {user.email_verificado !== false ? (
+                          {user.email_verificado === true ? (
                             <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                               <MailCheck className="w-3.5 h-3.5" />
                               <span>Verificado</span>
@@ -923,9 +924,11 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
       )}
 
       {/* MODAL: PROFESSOR DETAILS & APPROVAL / REJECTION */}
-      {selectedProfessor && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-3xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-950/30 dark:shadow-black/75 p-6 sm:p-8 space-y-5 my-auto iv-modal-in">
+      {selectedProfessor &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+            <div className="w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-3xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-950/30 dark:shadow-black/75 p-6 sm:p-8 space-y-5 my-auto iv-modal-in">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
@@ -1057,13 +1060,16 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
               </div>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* MODAL: CONFIRM USER ROLE CHANGE */}
-      {pendingRoleChange && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-3xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-950/30 dark:shadow-black/75 p-6 space-y-4 my-auto iv-modal-in">
+      {pendingRoleChange &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+            <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-3xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-950/30 dark:shadow-black/75 p-6 space-y-4 my-auto iv-modal-in">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
@@ -1125,8 +1131,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Lock, RotateCcw, Sparkles, X, Loader2 } from 'lucide-react';
 import { BadgeFamily, ROMAN_RANKS } from '../../utils/gamification';
 import { RankBadgeEmblem } from './BadgeEmblems';
@@ -113,14 +114,16 @@ export const CardBadgePickerModal: React.FC<CardBadgePickerModalProps> = ({
 
   const selectedCount = slots.filter(Boolean).length;
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="badge-picker-title"
     >
-      <div className="w-full max-w-2xl bg-slate-950 text-slate-100 rounded-3xl border border-white/15 shadow-2xl overflow-hidden animate-fade-in">
+      <div className="w-full max-w-2xl bg-slate-950 text-slate-100 rounded-3xl border border-white/15 shadow-2xl overflow-hidden iv-modal-in my-auto">
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 bg-slate-900/90 border-b border-white/10 flex items-center justify-between gap-3">
           <div>
@@ -335,6 +338,7 @@ export const CardBadgePickerModal: React.FC<CardBadgePickerModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

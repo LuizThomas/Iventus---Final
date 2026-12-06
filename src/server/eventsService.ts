@@ -192,6 +192,7 @@ export async function getWorkspaceDataForUser(
       [user.id_usuario]
     );
 
+    const isAdmin = user.perfil === 'ADMINISTRADOR';
     const fbRes = await query(
       `SELECT
          fb.id_feedback,
@@ -201,12 +202,16 @@ export async function getWorkspaceDataForUser(
          fb.comentario,
          fb.check_in_confirmado,
          fb.created_at::text AS created_at,
-         e.titulo AS evento_titulo
+         e.titulo AS evento_titulo,
+         e.id_organizador AS organizador_id,
+         u.nome AS usuario_nome,
+         u.email AS usuario_email
        FROM feedback_evento fb
        LEFT JOIN evento e ON e.id_evento = fb.id_evento
-       WHERE fb.id_usuario = $1
+       LEFT JOIN usuario u ON u.id_usuario = fb.id_usuario
+       WHERE ($1::boolean = TRUE OR fb.id_usuario = $2 OR e.id_organizador = $2)
        ORDER BY fb.created_at DESC`,
-      [user.id_usuario]
+      [isAdmin, user.id_usuario]
     );
 
     const allCerts: Certificado[] = certRes.rows.map(toCertificado);
@@ -270,6 +275,9 @@ export async function getWorkspaceDataForUser(
         check_in_confirmado: Boolean(r.check_in_confirmado),
         created_at: r.created_at,
         evento_titulo: r.evento_titulo || undefined,
+        organizador_id: r.organizador_id ? Number(r.organizador_id) : undefined,
+        usuario_nome: r.usuario_nome || undefined,
+        usuario_email: r.usuario_email || undefined,
       })),
     };
   }
@@ -332,11 +340,23 @@ export async function getWorkspaceDataForUser(
   }));
 
   const demoFeedbacks: EventoFeedback[] = inMemoryFeedbacks
-    .filter((fb) => fb.id_usuario === user.id_usuario)
-    .map((fb) => ({
-      ...fb,
-      evento_titulo: inMemoryEvents.find((ev) => ev.id_evento === fb.id_evento)?.titulo,
-    }));
+    .filter((fb) => {
+      if (user.perfil === 'ADMINISTRADOR') return true;
+      if (fb.id_usuario === user.id_usuario) return true;
+      const ev = inMemoryEvents.find((evt) => evt.id_evento === fb.id_evento);
+      return ev?.id_organizador === user.id_usuario;
+    })
+    .map((fb) => {
+      const ev = inMemoryEvents.find((evt) => evt.id_evento === fb.id_evento);
+      const author = inMemoryUsers.find((usr) => usr.id_usuario === fb.id_usuario);
+      return {
+        ...fb,
+        evento_titulo: ev?.titulo,
+        organizador_id: ev?.id_organizador,
+        usuario_nome: author?.nome,
+        usuario_email: author?.email,
+      };
+    });
 
   return {
     eventos: eventos.map((e) => ({
@@ -694,6 +714,99 @@ export async function updateEvent(
   return {
     ...ev,
     tipo_evento: inferEventType(ev),
+  };
+}
+
+export async function deleteEvent(
+  user: Omit<Usuario, 'senha_hash'>,
+  eventoId: number
+): Promise<{ success: boolean; deletedEventId: number; message: string }> {
+  await ensurePostgresSchema();
+
+  if (isConfiguredWithRealDatabase) {
+    const existingRes = await query(
+      'SELECT id_evento, id_organizador, titulo FROM evento WHERE id_evento = $1 LIMIT 1',
+      [eventoId]
+    );
+    if (existingRes.rows.length === 0) {
+      const err = new Error('Evento não encontrado.');
+      (err as any).statusCode = 404;
+      throw err;
+    }
+    const existing = existingRes.rows[0];
+    if (user.perfil !== 'ADMINISTRADOR' && Number(existing.id_organizador) !== user.id_usuario) {
+      const err = new Error('Você só pode excluir eventos criados por você.');
+      (err as any).statusCode = 403;
+      throw err;
+    }
+
+    await query('DELETE FROM evento WHERE id_evento = $1', [eventoId]);
+    return {
+      success: true,
+      deletedEventId: eventoId,
+      message: `Evento "${existing.titulo}" excluído permanentemente.`,
+    };
+  }
+
+  const idx = inMemoryEvents.findIndex((e) => e.id_evento === eventoId);
+  if (idx === -1) {
+    const err = new Error('Evento não encontrado.');
+    (err as any).statusCode = 404;
+    throw err;
+  }
+
+  const ev = inMemoryEvents[idx];
+  if (user.perfil !== 'ADMINISTRADOR' && ev.id_organizador !== user.id_usuario) {
+    const err = new Error('Você só pode excluir eventos criados por você.');
+    (err as any).statusCode = 403;
+    throw err;
+  }
+
+  inMemoryEvents.splice(idx, 1);
+
+  const removedActivityIds = new Set(
+    inMemoryActivities.filter((a) => a.id_evento === eventoId).map((a) => a.id_atividade)
+  );
+  for (let i = inMemoryActivities.length - 1; i >= 0; i--) {
+    if (inMemoryActivities[i].id_evento === eventoId) {
+      inMemoryActivities.splice(i, 1);
+    }
+  }
+
+  const removedInscriptionIds = new Set(
+    inMemoryInscriptions
+      .filter((ins) => ins.id_evento === eventoId || removedActivityIds.has(ins.id_atividade))
+      .map((ins) => ins.id_inscricao)
+  );
+  for (let i = inMemoryInscriptions.length - 1; i >= 0; i--) {
+    if (removedInscriptionIds.has(inMemoryInscriptions[i].id_inscricao)) {
+      inMemoryInscriptions.splice(i, 1);
+    }
+  }
+
+  for (let i = inMemoryAttendances.length - 1; i >= 0; i--) {
+    if (removedInscriptionIds.has(inMemoryAttendances[i].id_inscricao)) {
+      inMemoryAttendances.splice(i, 1);
+    }
+  }
+
+  for (let i = inMemoryFeedbacks.length - 1; i >= 0; i--) {
+    if (inMemoryFeedbacks[i].id_evento === eventoId) {
+      inMemoryFeedbacks.splice(i, 1);
+    }
+  }
+
+  inMemoryFavorites.forEach((favs, uid) => {
+    inMemoryFavorites.set(
+      uid,
+      favs.filter((id) => id !== eventoId)
+    );
+  });
+
+  return {
+    success: true,
+    deletedEventId: eventoId,
+    message: `Evento "${ev.titulo}" excluído permanentemente.`,
   };
 }
 
@@ -1600,6 +1713,8 @@ export async function submitEventFeedback(
         check_in_confirmado: Boolean(row.check_in_confirmado),
         created_at: row.created_at,
         evento_titulo: ev.titulo,
+        usuario_nome: user.nome,
+        usuario_email: user.email,
       },
       xpBonusEarned: isFirstEvaluation ? XP_PER_FEEDBACK : 0,
     };
@@ -1650,7 +1765,13 @@ export async function submitEventFeedback(
       comentario: comentario ?? inMemoryFeedbacks[existingIdx].comentario,
       check_in_confirmado: checkInConfirmado,
     };
-    savedFeedback = { ...inMemoryFeedbacks[existingIdx], evento_titulo: ev.titulo };
+    savedFeedback = {
+      ...inMemoryFeedbacks[existingIdx],
+      evento_titulo: ev.titulo,
+      organizador_id: ev.id_organizador,
+      usuario_nome: user.nome,
+      usuario_email: user.email,
+    };
   } else {
     const nextId =
       inMemoryFeedbacks.length > 0
@@ -1666,7 +1787,13 @@ export async function submitEventFeedback(
       created_at: new Date().toISOString(),
     };
     inMemoryFeedbacks.unshift(created);
-    savedFeedback = { ...created, evento_titulo: ev.titulo };
+    savedFeedback = {
+      ...created,
+      evento_titulo: ev.titulo,
+      organizador_id: ev.id_organizador,
+      usuario_nome: user.nome,
+      usuario_email: user.email,
+    };
   }
 
   return {

@@ -57,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: 'Participante',
       role: 'PARTICIPANTE',
       user:
-        allUsers.find((u) => u.perfil === 'PARTICIPANTE' && u.email_verificado !== false) ||
+        allUsers.find((u) => u.perfil === 'PARTICIPANTE' && u.email_verificado === true) ||
         currentUser,
       icon: UserCheck,
     },

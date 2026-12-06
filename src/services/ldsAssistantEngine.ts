@@ -11,6 +11,7 @@ import { ActiveTab } from '../components/layout/Sidebar';
 import {
   calculateUserGamification,
   inferEventCategory,
+  inferPassportAxis,
   normalizeCategoryValue,
 } from '../utils/gamification';
 import { getEventBannerSrc } from '../utils/eventImages';
@@ -77,15 +78,6 @@ export interface JarvisEventWizardState {
 
 export type IAventusEventWizardState = JarvisEventWizardState;
 
-export interface AssistantQuizData {
-  id: string;
-  topic: string;
-  question: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
-}
-
 export interface AssistantCopilotCopy {
   kind: 'DESCRIPTION' | 'SCHEDULE';
   title: string;
@@ -110,7 +102,6 @@ export interface LdsMessage {
   suggestedEvents?: Evento[];
   quickOptions?: string[];
   eventDraftPreview?: EventDraftData;
-  quiz?: AssistantQuizData;
   copilotCopy?: AssistantCopilotCopy;
   copilotCover?: AssistantCopilotCover;
   actionAppliedLabel?: string;
@@ -125,207 +116,8 @@ export interface LdsLocalContext {
   certificados: Certificado[];
   allUsers?: Usuario[];
   feedbacks?: EventoFeedback[];
-  askedQuizIds?: string[];
 }
 
-export const QUIZ_BANK: AssistantQuizData[] = [
-  {
-    id: 'quiz-ia-1',
-    topic: 'Inteligência Artificial',
-    question:
-      'Em modelos de linguagem modernos (LLMs), qual mecanismo permite ponderar a relevância entre diferentes palavras de uma mesma sequência simultaneamente?',
-    options: [
-      'Atenção Própria (Self-Attention)',
-      'Ordenação Bubble Sort',
-      'Compressão Huffman',
-      'Polling Síncrono',
-    ],
-    correctIndex: 0,
-    explanation:
-      'A arquitetura Transformer utiliza camadas de Self-Attention para relacionar cada token ao contexto completo em paralelo.',
-  },
-  {
-    id: 'quiz-ia-2',
-    topic: 'Machine Learning',
-    question:
-      'Quando um modelo acerta quase 100% nos dados de treino, mas tem desempenho ruim em dados novos, como esse fenômeno é chamado?',
-    options: ['Underfitting', 'Overfitting (Sobreajuste)', 'Normalização', 'Tokenização'],
-    correctIndex: 1,
-    explanation:
-      'O Overfitting ocorre quando o modelo memoriza ruídos do treino em vez de aprender padrões generalizáveis.',
-  },
-  {
-    id: 'quiz-prog-1',
-    topic: 'Algoritmos & Estruturas',
-    question:
-      'Qual é a complexidade de tempo média de uma busca em uma Tabela Hash bem distribuída (Hash Map)?',
-    options: ['O(n²)', 'O(n log n)', 'O(log n)', 'O(1)'],
-    correctIndex: 3,
-    explanation:
-      'Com uma boa função de espalhamento e baixa taxa de colisões, o acesso direto por chave ocorre em tempo constante O(1).',
-  },
-  {
-    id: 'quiz-prog-2',
-    topic: 'TypeScript & Web',
-    question:
-      'No TypeScript, qual recurso permite criar componentes ou funções reutilizáveis preservando a tipagem exata dos dados recebidos?',
-    options: ['Generics (<T>)', 'eval()', 'document.write()', 'var global'],
-    correctIndex: 0,
-    explanation:
-      'Generics (<T>) garantem segurança de tipos em tempo de compilação sem duplicar código para cada tipo.',
-  },
-  {
-    id: 'quiz-eng-1',
-    topic: 'Engenharia de Software',
-    question:
-      'Nos princípios SOLID, o que determina o "S" (Single Responsibility Principle)?',
-    options: [
-      'Todo sistema deve rodar em servidor único',
-      'Uma classe ou módulo deve ter apenas um motivo para mudar',
-      'Toda variável precisa ser estática',
-      'O banco de dados não pode ter chaves estrangeiras',
-    ],
-    correctIndex: 1,
-    explanation:
-      'A Responsabilidade Única aumenta a coesão, facilita testes automatizados e reduz efeitos colaterais em manutenções.',
-  },
-  {
-    id: 'quiz-db-1',
-    topic: 'Banco de Dados',
-    question:
-      'Em bancos relacionais como PostgreSQL, qual propriedade ACID garante que uma transação seja executada por completo ou totalmente revertida em caso de falha?',
-    options: ['Atomicidade', 'Indexação', 'Sharding', 'Replicação eventual'],
-    correctIndex: 0,
-    explanation:
-      'Atomicidade significa "tudo ou nada": se qualquer comando da transação falhar, o estado anterior é restaurado via rollback.',
-  },
-  {
-    id: 'quiz-cloud-1',
-    topic: 'Cloud & Arquitetura',
-    question:
-      'Qual é uma característica essencial de APIs Serverless (como funções na Vercel)?',
-    options: [
-      'Exigem manutenção manual do sistema operacional',
-      'Escalam sob demanda e executam por requisição sem servidor fixo sempre ligado',
-      'Só funcionam sem HTTPS',
-      'Substituem a necessidade de autenticação',
-    ],
-    correctIndex: 1,
-    explanation:
-      'Em ambientes Serverless, a execução escala automaticamente por demanda, exigindo statelessness entre requisições.',
-  },
-  {
-    id: 'quiz-sec-1',
-    topic: 'Segurança Digital',
-    question:
-      'Qual técnica protege senhas armazenadas no banco de dados mesmo em caso de vazamento da tabela?',
-    options: [
-      'Armazenar em texto puro com Base64',
-      'Hash criptográfico lento com Salt único (ex: scrypt, argon2 ou bcrypt)',
-      'Ocultar a coluna no CSS do frontend',
-      'Comprimir com ZIP sem senha',
-    ],
-    correctIndex: 1,
-    explanation:
-      'Funções de derivação como scrypt/argon2 com salt aleatório resistem a rainbow tables e ataques de força bruta.',
-  },
-  {
-    id: 'quiz-ux-1',
-    topic: 'Acessibilidade (WCAG)',
-    question:
-      'De acordo com as diretrizes WCAG 2.1 nível AA, qual razão mínima de contraste é recomendada para textos normais?',
-    options: ['1.5 : 1', '2.0 : 1', '4.5 : 1', '12 : 1'],
-    correctIndex: 2,
-    explanation:
-      'Textos padrão exigem contraste mínimo de 4.5:1 (e textos grandes 3:1) para legibilidade em pessoas com baixa visão.',
-  },
-  {
-    id: 'quiz-cie-1',
-    topic: 'Ciência & Sustentabilidade',
-    question:
-      'Qual tecnologia permite treinar sistemas de monitoramento agrícola para detectar estresse hídrico em plantações com baixo consumo de água?',
-    options: [
-      'Sensores IoT + Visão Computacional multiespectral',
-      'Impressão matricial',
-      'Protocolo Telnet sem criptografia',
-      'Armazenamento em disquete',
-    ],
-    correctIndex: 0,
-    explanation:
-      'Sensores IoT aliados a imagens multiespectrais otimizam irrigação de precisão e economia de recursos naturais.',
-  },
-  {
-    id: 'quiz-git-1',
-    topic: 'Controle de Versão',
-    question:
-      'No Git, qual comando cria uma nova branch e já alterna imediatamente para ela em versões modernas?',
-    options: ['git switch -c nova-branch', 'git rm -rf .', 'git init --bare', 'git status -s'],
-    correctIndex: 0,
-    explanation:
-      'O comando `git switch -c <nome>` (equivalente ao clássico `git checkout -b <nome>`) cria e ativa a branch.',
-  },
-  {
-    id: 'quiz-ifce-1',
-    topic: 'Cultura Acadêmica IFCE',
-    question:
-      'No IFCE Iventus, quais ações somam XP diretamente para subir de Divisão e desbloquear selos?',
-    options: [
-      'Apenas alterar a cor do tema',
-      'Presenças confirmadas (+50 XP), avaliações pós-evento (+25 XP) e certificados emitidos (+150 XP)',
-      'Sair e entrar novamente no navegador',
-      'Enviar o mesmo formulário vazio',
-    ],
-    correctIndex: 1,
-    explanation:
-      'A jornada acadêmica recompensa participação real: presença validada, feedback construtivo e certificação oficial.',
-  },
-];
-
-export function getRandomQuizChallenge(
-  topicHint?: string,
-  excludeIds: string[] = []
-): AssistantQuizData {
-  const cleanHint = normalizeText(topicHint || '');
-  const excluded = new Set(excludeIds);
-
-  let pool = QUIZ_BANK.filter((q) => !excluded.has(q.id));
-  if (pool.length === 0) {
-    pool = [...QUIZ_BANK];
-  }
-
-  if (cleanHint) {
-    const topicMatches = pool.filter((q) => {
-      const topicNorm = normalizeText(q.topic + ' ' + q.question);
-      if (cleanHint.includes('ia') || cleanHint.includes('inteligencia')) {
-        return topicNorm.includes('inteligencia') || topicNorm.includes('machine');
-      }
-      if (cleanHint.includes('program') || cleanHint.includes('codigo') || cleanHint.includes('web')) {
-        return (
-          topicNorm.includes('algoritmo') ||
-          topicNorm.includes('typescript') ||
-          topicNorm.includes('engenharia') ||
-          topicNorm.includes('git')
-        );
-      }
-      if (cleanHint.includes('banco') || cleanHint.includes('dados') || cleanHint.includes('sql')) {
-        return topicNorm.includes('banco');
-      }
-      if (cleanHint.includes('seguranca') || cleanHint.includes('cloud')) {
-        return topicNorm.includes('seguranca') || topicNorm.includes('cloud');
-      }
-      if (cleanHint.includes('ciencia') || cleanHint.includes('sustent')) {
-        return topicNorm.includes('ciencia') || topicNorm.includes('acessibilidade');
-      }
-      return false;
-    });
-    if (topicMatches.length > 0) {
-      pool = topicMatches;
-    }
-  }
-
-  const picked = pool[Math.floor(Math.random() * pool.length)];
-  return picked;
-}
 
 function normalizeText(value: string): string {
   return value
@@ -863,7 +655,6 @@ export function resolveLocalLdsAssistant(
   action: LdsAction;
   suggestedEvents?: Evento[];
   quickOptions?: string[];
-  quiz?: AssistantQuizData;
   copilotCopy?: AssistantCopilotCopy;
   copilotCover?: AssistantCopilotCover;
 } {
@@ -881,24 +672,6 @@ export function resolveLocalLdsAssistant(
       c.participante_nome?.trim().toLowerCase() === ctx.currentUser.nome.trim().toLowerCase()
   );
 
-  // S1. Student & General Quiz / Educational Challenge
-  if (
-    q.includes('quiz') ||
-    q.includes('desafio') ||
-    q.includes('me desafie') ||
-    q.includes('pergunta de') ||
-    q.includes('proxima pergunta') ||
-    q.includes('testar conhec')
-  ) {
-    const quiz = getRandomQuizChallenge(rawPrompt, ctx.askedQuizIds || []);
-    return {
-      reply: `Desafio relâmpago preparado! Responda à questão de **${quiz.topic}** diretamente no card interativo abaixo:`,
-      action: { type: 'NONE' },
-      quiz,
-      quickOptions: ['Próximo desafio', 'Quiz sobre IA', 'Quiz sobre Programação'],
-    };
-  }
-
   // S2. Professor/Admin Copilot: Cover / Logo / Banner generator
   if (
     q.includes('gerar capa') ||
@@ -913,9 +686,9 @@ export function resolveLocalLdsAssistant(
     if (!isStaff) {
       return {
         reply:
-          'A criação de capas e eventos é reservada para **Professores aprovados** e **Administradores**. Como Participante, posso recomendar eventos ideais para seu Passaporte ou lançar um Quiz Interativo!',
+          'A criação de capas e eventos é reservada para **Professores aprovados** e **Administradores**. Como Participante, posso recomendar eventos ideais para completar os 6 eixos do seu Passaporte Acadêmico!',
         action: { type: 'NONE' },
-        quickOptions: ['Recomendar minha trilha ideal', 'Me desafie com um Quiz'],
+        quickOptions: ['Recomendar próximos eventos', 'Status do meu passaporte'],
       };
     }
 
@@ -1029,14 +802,14 @@ export function resolveLocalLdsAssistant(
     };
   }
 
-  // S5. Personalized Track Recommender
+  // S5. Personalized Passport & Event Recommender
   if (
-    q.includes('trilha ideal') ||
     q.includes('recomende') ||
     q.includes('recomendacao') ||
     q.includes('qual evento devo') ||
     q.includes('acelerar jornada') ||
-    q.includes('completar passaporte')
+    q.includes('completar passaporte') ||
+    q.includes('proximos eventos')
   ) {
     const g = calculateUserGamification(
       ctx.currentUser,
@@ -1046,60 +819,47 @@ export function resolveLocalLdsAssistant(
       ctx.feedbacks || []
     );
 
-    const missingCategories = g.categoryHours
-      .filter((c) => c.missingHours > 0)
-      .sort((a, b) => b.missingHours - a.missingHours);
-
-    const pendingStampAxes = new Set(
-      g.passport.stamps.filter((s) => !s.stamped).map((s) => s.categoria)
-    );
+    const pendingStamps = g.passport.stamps.filter((s) => !s.stamped);
+    const pendingAxisIds = new Set(pendingStamps.map((s) => s.axis));
+    const pendingCatIds = new Set(pendingStamps.map((s) => s.categoria));
     const lockedBadgesCount = g.badges.filter((b) => !b.unlocked).length;
 
     const prioritizedEvents = [...openEvents].sort((a, b) => {
+      const axisA = inferPassportAxis(a);
+      const axisB = inferPassportAxis(b);
       const catA = inferEventCategory(a);
       const catB = inferEventCategory(b);
-      const scoreA =
-        (pendingStampAxes.has(catA) ? 4 : 0) +
-        (missingCategories.some((m) => m.categoria === catA) ? 3 : 0);
-      const scoreB =
-        (pendingStampAxes.has(catB) ? 4 : 0) +
-        (missingCategories.some((m) => m.categoria === catB) ? 3 : 0);
+      const scoreA = (pendingAxisIds.has(axisA) ? 5 : 0) + (pendingCatIds.has(catA) ? 2 : 0);
+      const scoreB = (pendingAxisIds.has(axisB) ? 5 : 0) + (pendingCatIds.has(catB) ? 2 : 0);
       return scoreB - scoreA;
     });
 
-    const missingSummary =
-      missingCategories.length > 0
-        ? missingCategories
-            .slice(0, 3)
-            .map((c) => `${c.label} (faltam ${c.missingHours}h)`)
-            .join(', ')
-        : 'Todas as metas mínimas por eixo já estão completas!';
-
     const stampSummary =
-      pendingStampAxes.size > 0
-        ? `Eixos pendentes no Passaporte: ${Array.from(pendingStampAxes).join(', ')}.`
-        : 'Seu Passaporte Acadêmico já está 100% carimbado!';
+      pendingStamps.length > 0
+        ? `Eixos pendentes no Passaporte (${g.passport.completedCount}/6): ${pendingStamps.map((s) => s.label).join(', ')}.`
+        : 'Seu Passaporte Acadêmico de 6 eixos já está 100% carimbado!';
 
     return {
-      reply: `Analisei seu progresso atual (${g.xpTotal.toLocaleString('pt-BR')} XP · ${g.horasComplementares}h acumuladas · ${lockedBadgesCount} selo(s) a desbloquear):\n• Prioridades de horas: ${missingSummary}\n• ${stampSummary}\nSeparei os eventos abertos com maior impacto na sua trilha:`,
+      reply: `Analisei seu progresso atual (${g.xpTotal.toLocaleString('pt-BR')} XP · ${g.horasComplementares}h acumuladas · ${lockedBadgesCount} selo(s) a desbloquear):\n• ${stampSummary}\nSeparei os eventos abertos com maior impacto no seu Passaporte:`,
       action:
         prioritizedEvents.length > 0
           ? { type: 'LIST_OPEN_EVENTS' }
           : { type: 'NAVIGATE', targetTab: 'eventos' },
       suggestedEvents: prioritizedEvents.slice(0, 4),
-      quickOptions: ['Me desafie com um Quiz', 'Status do meu passaporte'],
+      quickOptions: ['Status do meu passaporte', 'Quais eventos posso me inscrever?'],
     };
   }
 
-  // 0A. Horas complementares restantes por categoria
+  // 0A. Horas acumuladas & eixos do Passaporte
   if (
     q.includes('horas') ||
     q.includes('faltam') ||
-    q.includes('trilha') ||
     q.includes('ensino') ||
     q.includes('pesquisa') ||
     q.includes('extensao') ||
-    q.includes('workshop')
+    q.includes('workshop') ||
+    q.includes('inovacao') ||
+    q.includes('simposio')
   ) {
     const g = calculateUserGamification(
       ctx.currentUser,
@@ -1109,21 +869,16 @@ export function resolveLocalLdsAssistant(
       ctx.feedbacks || []
     );
 
-    const lines = g.categoryHours.map((c) => {
-      const status =
-        c.missingHours === 0 ? 'Meta atingida ✓' : `faltam ${c.missingHours}h`;
-      return `• ${c.label}: ${c.completedHours}h / ${c.targetHours}h (${status})`;
+    const lines = g.passport.stamps.map((s) => {
+      const status = s.stamped ? `Carimbado ✓ (${s.horas}h)` : 'Pendente';
+      return `• ${s.title}: ${status}`;
     });
 
-    const missingCategories = new Set(
-      g.categoryHours.filter((c) => c.missingHours > 0).map((c) => c.categoria)
-    );
-    const recommended = openEvents.filter((ev) =>
-      missingCategories.has(inferEventCategory(ev))
-    );
+    const pendingAxes = new Set(g.passport.stamps.filter((s) => !s.stamped).map((s) => s.axis));
+    const recommended = openEvents.filter((ev) => pendingAxes.has(inferPassportAxis(ev)));
 
     return {
-      reply: `Resumo das suas Horas Complementares (${g.horasComplementares}h acumuladas):\n${lines.join('\n')}\nVocê pode acompanhar as barras detalhadas na aba "Trilhas de Horas" do Painel.`,
+      reply: `Você acumulou **${g.horasComplementares}h** na plataforma e completou **${g.passport.completedCount}/6** eixos do Passaporte Acadêmico:\n${lines.join('\n')}`,
       action:
         recommended.length > 0
           ? { type: 'LIST_OPEN_EVENTS' }
@@ -1148,18 +903,18 @@ export function resolveLocalLdsAssistant(
       ctx.feedbacks || []
     );
 
-    const stamped = g.passport.stamps.filter((s) => s.stamped).map((s) => s.categoria);
-    const pending = g.passport.stamps.filter((s) => !s.stamped).map((s) => s.categoria);
+    const stamped = g.passport.stamps.filter((s) => s.stamped).map((s) => s.label);
+    const pending = g.passport.stamps.filter((s) => !s.stamped).map((s) => s.label);
     const unlockedBadges = g.badges.filter((b) => b.unlocked).length;
 
     const passportStatus = g.passport.isJourneyComplete
-      ? 'Parabéns! Todos os 4 eixos estão carimbados e seu Certificado de Participação Integral (PDF) já pode ser emitido na aba Passaporte Acadêmico!'
-      : `Carimbos conquistados (${g.passport.completedCount}/4): ${stamped.length > 0 ? stamped.join(', ') : 'nenhum ainda'}.\nEixos faltantes: ${pending.join(', ')}.`;
+      ? 'Parabéns! Todos os 6 eixos estão carimbados e seu Certificado de Participação Integral (PDF) já pode ser emitido na aba Passaporte Acadêmico!'
+      : `Carimbos conquistados (${g.passport.completedCount}/6): ${stamped.length > 0 ? stamped.join(', ') : 'nenhum ainda'}.\nEixos faltantes: ${pending.join(', ')}.`;
 
     return {
-      reply: `${passportStatus}\nVocê também desbloqueou ${unlockedBadges}/${g.badges.length} selos acadêmicos nas trilhas formativas.`,
+      reply: `${passportStatus}\nVocê também desbloqueou ${unlockedBadges}/${g.badges.length} selos acadêmicos.`,
       action: { type: 'NAVIGATE', targetTab: 'dashboard' },
-      quickOptions: ['Recomendar minha trilha ideal', 'Quais eventos posso me inscrever?'],
+      quickOptions: ['Recomendar próximos eventos', 'Quais eventos posso me inscrever?'],
     };
   }
 
@@ -1357,7 +1112,7 @@ export function resolveLocalLdsAssistant(
     return {
       reply:
         role === 'PARTICIPANTE'
-          ? 'Seus certificados ficam na aba "Certificados" após a confirmação de presença pelo professor. Ao completar os 4 eixos do Passaporte Acadêmico, você também libera o Certificado Integral.'
+          ? 'Seus certificados ficam na aba "Certificados" após a confirmação de presença pelo professor. Ao completar os 6 eixos do Passaporte Acadêmico, você também libera o Certificado Integral.'
           : 'Professores emitem certificados individuais ou em lote na aba "Frequência e Presença" para participantes marcados como Presente.',
       action: { type: 'NAVIGATE', targetTab: 'certificados' },
     };
@@ -1451,7 +1206,7 @@ export function resolveLocalLdsAssistant(
       ? 'Como Administrador, posso atuar como seu Copiloto para criar eventos, gerar capas exclusivas, redigir descrições persuasivas e cronogramas, ou abrir aprovações institucionais.'
       : role === 'PROFESSOR'
       ? 'Como Professor, sou seu Copiloto de eventos: crio eventos passo a passo pelo chat, gero capas em PNG, descrições persuasivas e cronogramas, além de abrir sua chamada/frequência.'
-      : 'Como Participante, calculo suas horas complementares restantes, recomendo sua trilha ideal do Passaporte Acadêmico, lanço Quizzes Interativos e realizo inscrições em eventos.';
+      : 'Como Participante, acompanho seu Passaporte Acadêmico (6 eixos), verifico seus certificados e horas, e realizo inscrições em eventos.';
 
   return {
     reply: `Olá, ${ctx.currentUser.nome.split(' ')[0]}! Eu sou o **Jarvis**, sua inteligência artificial no IFCE Iventus. ${roleCapabilities}`,
@@ -1459,16 +1214,16 @@ export function resolveLocalLdsAssistant(
     quickOptions:
       role === 'PARTICIPANTE'
         ? [
-            'Recomendar minha trilha ideal',
-            'Me desafie com um Quiz',
-            'Quantas horas faltam?',
+            'Recomendar próximos eventos',
+            'Status do meu passaporte',
+            'Meus certificados',
             'Quais eventos posso me inscrever?',
           ]
         : [
             'Criar um novo evento',
             'Gerar capa para Oficina de IA',
             'Gerar descrição persuasiva',
-            'Me desafie com um Quiz',
+            'Criar cronograma do evento',
           ],
   };
 }

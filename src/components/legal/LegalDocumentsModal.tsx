@@ -159,7 +159,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
                   2. Finalidade Exclusiva e Não Comercialização
                 </h3>
                 <p>
-                  Seus dados pessoais são utilizados <strong>exclusivamente</strong> para: (a) gerenciar inscrições e vagas em eventos científicos e extensionistas; (b) registrar frequência e emitir certificados digitais com verificação pública de autenticidade; (c) contabilizar carga horária complementar e trilhas acadêmicas; e (d) manter a segurança da conta. Jamais vendemos, alugamos ou compartilhamos seus dados para publicidade ou terceiros comerciais.
+                  Seus dados pessoais são utilizados <strong>exclusivamente</strong> para: (a) gerenciar inscrições e vagas em eventos científicos e extensionistas; (b) registrar frequência e emitir certificados digitais com verificação pública de autenticidade; (c) contabilizar carga horária complementar e o passaporte acadêmico; e (d) manter a segurança da conta. Jamais vendemos, alugamos ou compartilhamos seus dados para publicidade ou terceiros comerciais.
                 </p>
               </section>
 

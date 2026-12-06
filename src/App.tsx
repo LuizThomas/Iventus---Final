@@ -23,6 +23,7 @@ import { AttendanceView, EventAttendancePayload } from './components/views/Atten
 import { AdminUsersView } from './components/views/AdminUsersView';
 import { AdminCertificatesView } from './components/views/AdminCertificatesView';
 import { CertificateValidatorView } from './components/views/CertificateValidatorView';
+import { EventFeedbacksView } from './components/views/EventFeedbacksView';
 import { CreateEventModal, CreateEventPrefill } from './components/modals/CreateEventModal';
 import { EditEventModal } from './components/modals/EditEventModal';
 import { EventDetailsModal } from './components/modals/EventDetailsModal';
@@ -66,20 +67,30 @@ export default function App() {
 
   const [verifyToken, setVerifyToken] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
+    const pathname = window.location.pathname.replace(/\/+$/, '');
+    if (pathname === '/reset-password') return null;
     const params = new URLSearchParams(window.location.search);
+    if (params.get('reset_token')) return null;
     return params.get('token') || params.get('verify_token');
   });
 
   const [isVerifyEmailRoute, setIsVerifyEmailRoute] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
+    const pathname = window.location.pathname.replace(/\/+$/, '');
+    if (pathname === '/reset-password') return false;
     const params = new URLSearchParams(window.location.search);
-    const isPath = window.location.pathname.replace(/\/+$/, '') === '/verify-email';
+    if (params.get('reset_token')) return false;
+    const isPath = pathname === '/verify-email';
     return isPath || Boolean(params.get('token') || params.get('verify_token'));
   });
 
   const [resetToken, setResetToken] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
+    const pathname = window.location.pathname.replace(/\/+$/, '');
     const params = new URLSearchParams(window.location.search);
+    if (pathname === '/reset-password') {
+      return params.get('token') || params.get('reset_token');
+    }
     return params.get('reset_token');
   });
 
@@ -92,7 +103,16 @@ export default function App() {
   const [resetEmailHint, setResetEmailHint] = useState<string>('');
   const [authView, setAuthView] = useState<
     'login' | 'register' | 'forgot_password' | 'reset_password'
-  >(() => (resetToken ? 'reset_password' : 'login'));
+  >(() => {
+    if (
+      resetToken ||
+      (typeof window !== 'undefined' &&
+        window.location.pathname.replace(/\/+$/, '') === '/reset-password')
+    ) {
+      return 'reset_password';
+    }
+    return 'login';
+  });
 
   // Reactive Store States
   const [currentUser, setCurrentUser] = useState<Usuario>(store.getCurrentUser());
@@ -342,7 +362,8 @@ export default function App() {
     if (
       activeTab === 'dashboard' ||
       activeTab === 'configuracoes' ||
-      activeTab === 'certificados'
+      activeTab === 'certificados' ||
+      activeTab === 'feedbacks_eventos'
     ) {
       void fetchWorkspace();
     }
@@ -477,7 +498,7 @@ export default function App() {
 
     if (response.status === 413) {
       const msg =
-        'A imagem enviada excede o tamanho máximo suportado pelo servidor (1,4 MB). Escolha uma imagem menor.';
+        'A imagem enviada excede o tamanho máximo suportado pelo servidor (4 MB). Escolha uma imagem menor.';
       showToast(msg, 'error');
       throw new Error(msg);
     }
@@ -505,7 +526,7 @@ export default function App() {
 
     if (response.status === 413) {
       const msg =
-        'A imagem enviada excede o tamanho máximo suportado pelo servidor (1,4 MB). Escolha uma imagem menor.';
+        'A imagem enviada excede o tamanho máximo suportado pelo servidor (4 MB). Escolha uma imagem menor.';
       showToast(msg, 'error');
       throw new Error(msg);
     }
@@ -521,6 +542,28 @@ export default function App() {
       store.upsertEventoFromServer(data.evento);
     }
     showToast('Alterações salvas no evento!');
+  };
+
+  const handleDeleteEvento = async (id_evento: number): Promise<void> => {
+    const response = await apiFetch(`/api/events/${id_evento}`, {
+      method: 'DELETE',
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      const msg = data.message || 'Não foi possível excluir o evento.';
+      showToast(msg, 'error');
+      throw new Error(msg);
+    }
+
+    store.removeEvento(id_evento);
+    if (editModalEvento?.id_evento === id_evento) {
+      setEditModalEvento(null);
+    }
+    if (detailsModalEvento?.id_evento === id_evento) {
+      setDetailsModalEvento(null);
+    }
+    showToast('Evento excluído permanentemente com sucesso.');
   };
 
   const handleFetchEventInscriptions = useCallback(
@@ -880,6 +923,12 @@ export default function App() {
               resetToken={resetToken}
               onGoToLogin={() => {
                 setResetToken(null);
+                if (
+                  typeof window !== 'undefined' &&
+                  window.location.pathname.replace(/\/+$/, '') === '/reset-password'
+                ) {
+                  window.history.replaceState({}, '', '/');
+                }
                 setAuthView('login');
               }}
             />
@@ -1047,6 +1096,7 @@ export default function App() {
                 currentUserId={currentUser.id_usuario}
                 onOpenCreateModal={() => setCreateModalOpen(true)}
                 onOpenEditModal={(evento) => setEditModalEvento(evento)}
+                onDeleteEvento={handleDeleteEvento}
                 onOpenAttendanceForEvent={handleOpenAttendanceForEvent}
                 initialMode={activeTab === 'meus_eventos' ? 'gestao' : 'catalogo'}
               />
@@ -1121,6 +1171,15 @@ export default function App() {
               </div>
             )}
 
+            {activeTab === 'feedbacks_eventos' &&
+              (currentUser.perfil === 'PROFESSOR' || currentUser.perfil === 'ADMINISTRADOR') && (
+                <EventFeedbacksView
+                  feedbacks={feedbacks}
+                  eventos={eventos}
+                  currentUser={currentUser}
+                />
+              )}
+
             {activeTab === 'validar_certificado' && (
               <CertificateValidatorView
                 onValidate={handleValidateCertificate}
@@ -1153,6 +1212,7 @@ export default function App() {
         isOpen={Boolean(editModalEvento)}
         onClose={() => setEditModalEvento(null)}
         onSave={handleSaveEvento}
+        onDelete={handleDeleteEvento}
       />
 
       <EventDetailsModal

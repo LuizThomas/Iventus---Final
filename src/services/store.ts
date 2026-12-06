@@ -31,7 +31,7 @@ const EMPTY_USER: Usuario = {
   matricula: null,
   perfil: 'PARTICIPANTE',
   status_conta: 'ATIVO',
-  email_verificado: true,
+  email_verificado: false,
   created_at: '',
 };
 
@@ -226,7 +226,10 @@ export class AppStore {
       matricula: user.matricula || null,
       perfil: user.perfil || 'PARTICIPANTE',
       status_conta: user.status_conta || (user.perfil === 'PROFESSOR' ? 'PENDENTE' : 'ATIVO'),
-      email_verificado: user.email_verificado ?? user.perfil !== 'PARTICIPANTE',
+      email_verificado:
+        typeof user.email_verificado === 'boolean'
+          ? user.email_verificado
+          : user.perfil !== 'PARTICIPANTE',
       telefone: user.telefone || null,
       materias: user.materias || null,
       created_at: user.created_at || new Date().toISOString(),
@@ -299,6 +302,29 @@ export class AppStore {
         this.data.atividades.push(atividade);
       }
     }
+    this.save();
+  }
+
+  public removeEvento(id_evento: number): void {
+    const removedActivityIds = new Set(
+      this.data.atividades.filter((a) => a.id_evento === id_evento).map((a) => a.id_atividade)
+    );
+    const removedInscriptionIds = new Set(
+      this.data.inscricoes
+        .filter((i) => i.evento_id === id_evento || removedActivityIds.has(i.id_atividade))
+        .map((i) => i.id_inscricao)
+    );
+
+    this.data.eventos = this.data.eventos.filter((e) => e.id_evento !== id_evento);
+    this.data.atividades = this.data.atividades.filter((a) => a.id_evento !== id_evento);
+    this.data.inscricoes = this.data.inscricoes.filter(
+      (i) => !removedInscriptionIds.has(i.id_inscricao)
+    );
+    this.data.frequencias = this.data.frequencias.filter(
+      (f) => !removedInscriptionIds.has(f.id_inscricao)
+    );
+    this.data.feedbacks = this.data.feedbacks.filter((f) => f.id_evento !== id_evento);
+    this.data.favoritos = this.data.favoritos.filter((id) => id !== id_evento);
     this.save();
   }
 

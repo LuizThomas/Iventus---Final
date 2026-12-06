@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar,
   MapPin,
@@ -13,6 +14,9 @@ import {
   X,
   Clock,
   Award,
+  Trash2,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { Evento, PerfilUsuario, TipoEvento } from '../../types';
 import { EventBanner } from '../../utils/eventImages';
@@ -31,6 +35,7 @@ interface CatalogViewProps {
   currentUserId?: number;
   onOpenCreateModal?: () => void;
   onOpenEditModal?: (evento: Evento) => void;
+  onDeleteEvento?: (id_evento: number) => Promise<void> | void;
   onOpenAttendanceForEvent?: (eventoId: number) => void;
   initialMode?: 'catalogo' | 'gestao';
 }
@@ -46,6 +51,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   currentUserId,
   onOpenCreateModal,
   onOpenEditModal,
+  onDeleteEvento,
   onOpenAttendanceForEvent,
   initialMode = 'catalogo',
 }) => {
@@ -59,6 +65,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const [filterTipo, setFilterTipo] = useState<'TODOS' | TipoEvento>('TODOS');
   const [pendingEnrollEvent, setPendingEnrollEvent] = useState<Evento | null>(null);
   const [quickConsentAccepted, setQuickConsentAccepted] = useState(false);
+  const [pendingDeleteEvento, setPendingDeleteEvento] = useState<Evento | null>(null);
+  const [isDeletingEvent, setIsDeletingEvent] = useState(false);
 
   useEffect(() => {
     if (canManageEvents) {
@@ -69,16 +77,21 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   }, [initialMode, canManageEvents]);
 
   useEffect(() => {
-    if (!pendingEnrollEvent) return;
+    if (!pendingEnrollEvent && !pendingDeleteEvento) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setPendingEnrollEvent(null);
-        setQuickConsentAccepted(false);
+        if (pendingEnrollEvent) {
+          setPendingEnrollEvent(null);
+          setQuickConsentAccepted(false);
+        }
+        if (pendingDeleteEvento && !isDeletingEvent) {
+          setPendingDeleteEvento(null);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingEnrollEvent]);
+  }, [pendingEnrollEvent, pendingDeleteEvento, isDeletingEvent]);
 
   const visibleEventos = eventos.filter((e) => e.status !== 'RASCUNHO');
 
@@ -230,6 +243,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           onOpenCreateModal={onOpenCreateModal || (() => {})}
           onOpenEditModal={onOpenEditModal || (() => {})}
           onOpenDetailsModal={onOpenDetails}
+          onDeleteEvento={onDeleteEvento}
           onOpenAttendanceForEvent={onOpenAttendanceForEvent}
         />
       ) : (
@@ -446,7 +460,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       )}
                     </div>
 
-                    {canEdit && (onOpenAttendanceForEvent || onOpenEditModal) && (
+                    {canEdit && (onOpenAttendanceForEvent || onOpenEditModal || onDeleteEvento) && (
                       <div className="pt-2 border-t border-slate-100/80 dark:border-white/10 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
                           Gestão do evento
@@ -472,6 +486,17 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                           )}
+                          {onDeleteEvento && (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteEvento(evento)}
+                              className="p-1.5 rounded-lg bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 border border-red-200/70 dark:border-red-800/70 cursor-pointer"
+                              title="Excluir evento permanentemente"
+                              aria-label={`Excluir ${evento.titulo}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -485,106 +510,194 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         </>
       )}
 
-      {pendingEnrollEvent && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="quick-enroll-lgpd-title"
-        >
-          <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl p-5 sm:p-6 space-y-4 iv-modal-in">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
+      {pendingEnrollEvent &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 overflow-y-auto"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setPendingEnrollEvent(null);
+                setQuickConsentAccepted(false);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="quick-enroll-lgpd-title"
+              className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl p-5 sm:p-6 space-y-4 iv-modal-in my-auto"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2
+                      id="quick-enroll-lgpd-title"
+                      className="font-display text-base font-bold text-slate-900 dark:text-slate-50"
+                    >
+                      Confirmar Inscrição (LGPD)
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                      {pendingEnrollEvent.titulo}
+                    </p>
+                  </div>
                 </div>
-                <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingEnrollEvent(null);
+                    setQuickConsentAccepted(false);
+                  }}
+                  aria-label="Cancelar confirmação de inscrição"
+                  className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="flex items-start gap-2.5">
+                  <input
+                    id="quick-enroll-lgpd-checkbox"
+                    type="checkbox"
+                    checked={quickConsentAccepted}
+                    onChange={(e) => setQuickConsentAccepted(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-300 dark:border-slate-700 focus:ring-emerald-500 cursor-pointer shrink-0"
+                  />
+                  <label
+                    htmlFor="quick-enroll-lgpd-checkbox"
+                    className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed cursor-pointer"
+                  >
+                    Autorizo o tratamento dos meus dados de inscrição e frequência segundo a{' '}
+                    <button
+                      type="button"
+                      onClick={() => openLegalDocumentModal('privacidade')}
+                      className="font-bold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 cursor-pointer"
+                    >
+                      Política de Privacidade (LGPD)
+                    </button>{' '}
+                    e declaro ciência da{' '}
+                    <button
+                      type="button"
+                      onClick={() => openLegalDocumentModal('cancelamento')}
+                      className="font-bold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 cursor-pointer"
+                    >
+                      Política de Cancelamento
+                    </button>
+                    .
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingEnrollEvent(null);
+                    setQuickConsentAccepted(false);
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Voltar
+                </button>
+                <button
+                  type="button"
+                  disabled={!quickConsentAccepted}
+                  onClick={() => {
+                    const eventId = pendingEnrollEvent.id_evento;
+                    setPendingEnrollEvent(null);
+                    setQuickConsentAccepted(false);
+                    onQuickInscrever(eventId);
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#16a34a] to-emerald-600 hover:from-[#15803d] hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm cursor-pointer"
+                >
+                  Confirmar Inscrição
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+      {pendingDeleteEvento &&
+        onDeleteEvento &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 overflow-y-auto"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isDeletingEvent) {
+                setPendingDeleteEvento(null);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="catalog-delete-event-title"
+              className="w-full max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl p-5 sm:p-6 space-y-4 iv-modal-in my-auto"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
                   <h2
-                    id="quick-enroll-lgpd-title"
+                    id="catalog-delete-event-title"
                     className="font-display text-base font-bold text-slate-900 dark:text-slate-50"
                   >
-                    Confirmar Inscrição (LGPD)
+                    Excluir evento permanentemente?
                   </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                    {pendingEnrollEvent.titulo}
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed break-words">
+                    Confirmar exclusão de{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">
+                      "{pendingDeleteEvento.titulo}"
+                    </strong>
+                    ? Inscrições, presenças e feedbacks ligados a este evento serão apagados
+                    definitivamente.
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingEnrollEvent(null);
-                  setQuickConsentAccepted(false);
-                }}
-                aria-label="Cancelar confirmação de inscrição"
-                className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-              <div className="flex items-start gap-2.5">
-                <input
-                  id="quick-enroll-lgpd-checkbox"
-                  type="checkbox"
-                  checked={quickConsentAccepted}
-                  onChange={(e) => setQuickConsentAccepted(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-300 dark:border-slate-700 focus:ring-emerald-500 cursor-pointer shrink-0"
-                />
-                <label
-                  htmlFor="quick-enroll-lgpd-checkbox"
-                  className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed cursor-pointer"
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isDeletingEvent}
+                  onClick={() => setPendingDeleteEvento(null)}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50 min-h-[42px]"
                 >
-                  Autorizo o tratamento dos meus dados de inscrição e frequência segundo a{' '}
-                  <button
-                    type="button"
-                    onClick={() => openLegalDocumentModal('privacidade')}
-                    className="font-bold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 cursor-pointer"
-                  >
-                    Política de Privacidade (LGPD)
-                  </button>{' '}
-                  e declaro ciência da{' '}
-                  <button
-                    type="button"
-                    onClick={() => openLegalDocumentModal('cancelamento')}
-                    className="font-bold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 cursor-pointer"
-                  >
-                    Política de Cancelamento
-                  </button>
-                  .
-                </label>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingEvent}
+                  onClick={async () => {
+                    setIsDeletingEvent(true);
+                    try {
+                      await onDeleteEvento(pendingDeleteEvento.id_evento);
+                      setPendingDeleteEvento(null);
+                    } finally {
+                      setIsDeletingEvent(false);
+                    }
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60 min-h-[42px]"
+                >
+                  {isDeletingEvent ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isDeletingEvent ? 'Excluindo...' : 'Excluir Evento'}</span>
+                </button>
               </div>
             </div>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingEnrollEvent(null);
-                  setQuickConsentAccepted(false);
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Voltar
-              </button>
-              <button
-                type="button"
-                disabled={!quickConsentAccepted}
-                onClick={() => {
-                  const eventId = pendingEnrollEvent.id_evento;
-                  setPendingEnrollEvent(null);
-                  setQuickConsentAccepted(false);
-                  onQuickInscrever(eventId);
-                }}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#16a34a] to-emerald-600 hover:from-[#15803d] hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm cursor-pointer"
-              >
-                Confirmar Inscrição
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

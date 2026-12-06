@@ -30,6 +30,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -70,22 +71,91 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
+  const compressProfileImage = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Não foi possível ler o arquivo de imagem.'));
+      reader.onload = () => {
+        const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!rawDataUrl) {
+          reject(new Error('Arquivo de imagem inválido.'));
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => reject(new Error('Formato de imagem não suportado pelo navegador.'));
+        img.onload = () => {
+          const MAX_SIDE = 640;
+          let targetW = img.naturalWidth || MAX_SIDE;
+          let targetH = img.naturalHeight || MAX_SIDE;
+          if (targetW > MAX_SIDE || targetH > MAX_SIDE) {
+            if (targetW >= targetH) {
+              targetH = Math.max(1, Math.round((targetH * MAX_SIDE) / targetW));
+              targetW = MAX_SIDE;
+            } else {
+              targetW = Math.max(1, Math.round((targetW * MAX_SIDE) / targetH));
+              targetH = MAX_SIDE;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            if (rawDataUrl.length <= 3_400_000) {
+              resolve(rawDataUrl);
+            } else {
+              reject(new Error('Não foi possível otimizar a imagem selecionada.'));
+            }
+            return;
+          }
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          let compressed = canvas.toDataURL('image/webp', 0.86);
+          if (!compressed.startsWith('data:image/webp') || compressed.length > 2_800_000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.85);
+          }
+          if (compressed.length > 2_800_000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.72);
+          }
+          resolve(compressed);
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
   const handlePhotoUpload = async (file?: File) => {
-    if (!file) return;
-    if (file.size > 1_200_000) {
-      setFeedback({ type: 'error', message: 'A imagem deve ter no máximo 1.2 MB.' });
+    if (!file || isUploadingPhoto) return;
+    if (!file.type.startsWith('image/')) {
+      setFeedback({ type: 'error', message: 'Selecione um arquivo de imagem válido (PNG, JPG ou WEBP).' });
       return;
     }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        await onUpdateProfile({ foto_perfil: reader.result as string });
-        setFeedback({ type: 'success', message: 'Foto de perfil atualizada!' });
-      } catch (err: any) {
-        setFeedback({ type: 'error', message: err?.message || 'Erro ao atualizar foto.' });
+    const maxBytes = 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setFeedback({ type: 'error', message: 'A imagem deve ter no máximo 10 MB.' });
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    setFeedback(null);
+    try {
+      const optimizedDataUrl = await compressProfileImage(file);
+      if (optimizedDataUrl.length > 3_400_000) {
+        setFeedback({
+          type: 'error',
+          message: 'A imagem permaneceu muito pesada após otimização. Escolha outro arquivo.',
+        });
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      await onUpdateProfile({ foto_perfil: optimizedDataUrl });
+      setFeedback({ type: 'success', message: 'Foto de perfil atualizada!' });
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.message || 'Erro ao atualizar foto.' });
+    } finally {
+      setIsUploadingPhoto(false);
+    }
   };
 
   const handleSavePassword = async (e: React.FormEvent) => {
@@ -210,8 +280,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         {activeTab === 'dados_pessoais' && (
           <form onSubmit={handleSaveProfile} className="p-4 sm:p-8 animate-fade-in">
             <div className="flex flex-col md:flex-row gap-6 md:gap-10">
-              <div className="flex flex-col items-center shrink-0">
-                <div className="w-32 h-32 rounded-full bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-400 relative overflow-hidden group">
+              <div className="flex flex-col items-center shrink-0 w-full md:w-52">
+                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-400 relative overflow-hidden group">
                   {currentUser.foto_perfil ? (
                     <img
                       src={currentUser.foto_perfil}
@@ -219,29 +289,46 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <User className="w-16 h-16 stroke-[1.2]" />
+                    <User className="w-14 h-14 stroke-[1.2]" />
                   )}
                   <label className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center cursor-pointer text-white text-[11px] font-semibold">
-                    <Camera className="w-5 h-5 mb-1" />
-                    <span>Alterar</span>
+                    {isUploadingPhoto ? (
+                      <Loader2 className="w-5 h-5 animate-spin mb-1" />
+                    ) : (
+                      <Camera className="w-5 h-5 mb-1" />
+                    )}
+                    <span>{isUploadingPhoto ? 'Enviando...' : 'Alterar'}</span>
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      disabled={isUploadingPhoto}
                       className="hidden"
-                      onChange={(e) => handlePhotoUpload(e.target.files?.[0])}
+                      onChange={(e) => {
+                        handlePhotoUpload(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
                     />
                   </label>
                 </div>
 
-                <label className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline mt-3 cursor-pointer">
-                  Alterar foto
+                <label className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline mt-3 cursor-pointer inline-flex items-center gap-1.5">
+                  {isUploadingPhoto && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isUploadingPhoto ? 'Otimizando foto...' : 'Alterar foto (até 10 MB)'}</span>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    disabled={isUploadingPhoto}
                     className="hidden"
-                    onChange={(e) => handlePhotoUpload(e.target.files?.[0])}
+                    onChange={(e) => {
+                      handlePhotoUpload(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
                   />
                 </label>
+
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 text-center leading-snug max-w-[210px]">
+                  Para um melhor enquadramento, utilize uma imagem em formato quadrado (1:1).
+                </p>
               </div>
 
               <div className="flex-1 space-y-4">

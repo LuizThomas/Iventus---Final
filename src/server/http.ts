@@ -112,8 +112,8 @@ export function sanitizeImageUrlOrDataUri(raw: unknown): string | null {
   if (!trimmed) return null;
 
   if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
-    if (trimmed.length > 2_000_000) {
-      const err = new Error('Imagem excede o tamanho máximo permitido (1.5 MB).');
+    if (trimmed.length > 3_500_000) {
+      const err = new Error('Imagem excede o tamanho máximo permitido após compressão.');
       (err as any).statusCode = 400;
       throw err;
     }

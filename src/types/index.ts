@@ -8,6 +8,14 @@ export type StatusInscricao = 'CONFIRMADA' | 'CANCELADA';
 
 export type CategoriaEvento = 'Ensino' | 'Pesquisa' | 'Extensão' | 'Workshop';
 
+export type PassportAxisId =
+  | 'Ensino'
+  | 'Pesquisa'
+  | 'Extensao'
+  | 'Workshop'
+  | 'Inovacao'
+  | 'Simposios';
+
 export type TipoEvento =
   | 'Palestra'
   | 'Oficina / Workshop'
@@ -148,4 +156,7 @@ export interface EventoFeedback {
   check_in_confirmado: boolean;
   created_at: string;
   evento_titulo?: string;
+  organizador_id?: number;
+  usuario_nome?: string;
+  usuario_email?: string;
 }

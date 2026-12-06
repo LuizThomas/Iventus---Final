@@ -75,10 +75,17 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
         <ThemeToggle compact />
       </div>
 
-      <div className="w-full max-w-md bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-8 sm:p-10 iv-fade-up">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-50 mb-6 text-center">
+      <div className="w-full max-w-md bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-6 sm:p-10 iv-fade-up">
+        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 mb-4 text-center">
           Criação da nova senha
         </h2>
+
+        {resetToken && !success && (
+          <div className="mb-5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold border border-emerald-200 dark:border-emerald-800 flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Link de recuperação validado — defina sua nova senha abaixo.</span>
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-semibold border border-red-200 dark:border-red-800">

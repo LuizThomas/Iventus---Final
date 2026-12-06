@@ -5,6 +5,7 @@ import {
   Evento,
   EventoFeedback,
   Inscricao,
+  PassportAxisId,
   Usuario,
 } from '../types/index.js';
 
@@ -53,7 +54,7 @@ export interface CategoryProgressItem {
 }
 
 export type BadgeTrack =
-  | 'Trilha Científica'
+  | 'Eixo Científico'
   | 'Engajamento'
   | 'Pontualidade & Feedback';
 
@@ -79,7 +80,9 @@ export interface AcademicBadge {
 }
 
 export interface PassportStamp {
+  axis: PassportAxisId;
   categoria: CategoriaEvento;
+  label: string;
   title: string;
   subtitle: string;
   stamped: boolean;
@@ -189,17 +192,68 @@ export const CATEGORY_META: Record<
   Pesquisa: {
     label: 'Pesquisa',
     stampTitle: 'Eixo Pesquisa',
-    stampSubtitle: 'Mostras, Simpósios & Artigos',
+    stampSubtitle: 'Iniciação Científica & Artigos',
   },
   Extensão: {
     label: 'Extensão',
     stampTitle: 'Eixo Extensão',
-    stampSubtitle: 'Impacto Social & Lideranças',
+    stampSubtitle: 'Impacto Social & Comunidade',
   },
   Workshop: {
     label: 'Workshops',
     stampTitle: 'Eixo Workshops',
     stampSubtitle: 'Minicursos & Oficinas Práticas',
+  },
+};
+
+export const PASSPORT_AXES: PassportAxisId[] = [
+  'Ensino',
+  'Pesquisa',
+  'Extensao',
+  'Workshop',
+  'Inovacao',
+  'Simposios',
+];
+
+export const PASSPORT_AXIS_META: Record<
+  PassportAxisId,
+  { categoria: CategoriaEvento; label: string; stampTitle: string; stampSubtitle: string }
+> = {
+  Ensino: {
+    categoria: 'Ensino',
+    label: 'Ensino',
+    stampTitle: 'Eixo Ensino',
+    stampSubtitle: 'Palestras, Talks & Aulas Magnas',
+  },
+  Pesquisa: {
+    categoria: 'Pesquisa',
+    label: 'Pesquisa',
+    stampTitle: 'Eixo Pesquisa',
+    stampSubtitle: 'Iniciação Científica & Artigos',
+  },
+  Extensao: {
+    categoria: 'Extensão',
+    label: 'Extensão',
+    stampTitle: 'Eixo Extensão',
+    stampSubtitle: 'Ação Social & Comunidade IFCE',
+  },
+  Workshop: {
+    categoria: 'Workshop',
+    label: 'Workshops',
+    stampTitle: 'Eixo Workshops',
+    stampSubtitle: 'Oficinas Práticas & Minicursos',
+  },
+  Inovacao: {
+    categoria: 'Extensão',
+    label: 'Inovação',
+    stampTitle: 'Eixo Inovação',
+    stampSubtitle: 'Hackathons, Gincanas & Desafios',
+  },
+  Simposios: {
+    categoria: 'Pesquisa',
+    label: 'Simpósios',
+    stampTitle: 'Eixo Simpósios',
+    stampSubtitle: 'Mesas Redondas, Feiras & Mostras',
   },
 };
 
@@ -401,6 +455,59 @@ export function inferEventCategory(
   return 'Ensino';
 }
 
+export function inferPassportAxis(input?: {
+  categoria?: string | null;
+  tipo_evento?: string | null;
+  titulo?: string | null;
+  atividadeTitulo?: string | null;
+  descricao?: string | null;
+}): PassportAxisId {
+  const combined = [
+    input?.tipo_evento,
+    input?.titulo,
+    input?.atividadeTitulo,
+    input?.descricao,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (
+    combined.includes('gincana') ||
+    combined.includes('competi') ||
+    combined.includes('hackathon') ||
+    combined.includes('maratona') ||
+    combined.includes('torneio') ||
+    combined.includes('inovac') ||
+    combined.includes('ideathon')
+  ) {
+    return 'Inovacao';
+  }
+
+  if (
+    combined.includes('simposio') ||
+    combined.includes('mesa redonda') ||
+    combined.includes('mesa-redonda') ||
+    combined.includes('feira') ||
+    combined.includes('exposi') ||
+    combined.includes('mostra') ||
+    combined.includes('congresso') ||
+    combined.includes('semana da comput') ||
+    combined.includes('encontro') ||
+    combined.includes('e.a.g.l.e')
+  ) {
+    return 'Simposios';
+  }
+
+  const cat = inferEventCategory(input);
+  if (cat === 'Workshop') return 'Workshop';
+  if (cat === 'Pesquisa') return 'Pesquisa';
+  if (cat === 'Extensão') return 'Extensao';
+  return 'Ensino';
+}
+
 export function getDivisionForXp(xp: number): DivisionDefinition {
   for (let i = DIVISIONS.length - 1; i >= 0; i--) {
     if (xp >= DIVISIONS[i].minXp) {
@@ -563,7 +670,7 @@ function computeRawStatsForUser(
     Workshop: 0,
   };
   const stampEvidence: Partial<
-    Record<CategoriaEvento, { eventTitle: string; stampedAt: string; horas: number }>
+    Record<PassportAxisId, { eventTitle: string; stampedAt: string; horas: number }>
   > = {};
 
   const resolveEventForCert = (c: Certificado) =>
@@ -582,11 +689,18 @@ function computeRawStatsForUser(
       atividadeTitulo: c.atividade_titulo,
       descricao: matchedEv?.descricao,
     });
+    const axis = inferPassportAxis({
+      categoria: matchedEv?.categoria,
+      tipo_evento: matchedEv?.tipo_evento,
+      titulo: c.evento_titulo || matchedEv?.titulo,
+      atividadeTitulo: c.atividade_titulo,
+      descricao: matchedEv?.descricao,
+    });
     const h = c.carga_horaria || matchedEv?.carga_horaria || 20;
     hoursByCategory[cat] += h;
     countByCategory[cat] += 1;
-    if (!stampEvidence[cat]) {
-      stampEvidence[cat] = {
+    if (!stampEvidence[axis]) {
+      stampEvidence[axis] = {
         eventTitle: c.evento_titulo || matchedEv?.titulo || 'Evento Certificado IFCE',
         stampedAt: c.data_evento || new Date(c.data_emissao).toLocaleDateString('pt-BR'),
         horas: h,
@@ -609,6 +723,13 @@ function computeRawStatsForUser(
       atividadeTitulo: insc.atividade_titulo,
       descricao: matchedEv?.descricao,
     });
+    const axis = inferPassportAxis({
+      categoria: matchedEv?.categoria,
+      tipo_evento: matchedEv?.tipo_evento,
+      titulo: insc.evento_titulo || matchedEv?.titulo,
+      atividadeTitulo: insc.atividade_titulo,
+      descricao: matchedEv?.descricao,
+    });
 
     const alreadyCertified =
       (insc.evento_id && participantEventKeys.has(`id:${insc.evento_id}`)) ||
@@ -623,8 +744,8 @@ function computeRawStatsForUser(
       countByCategory[cat] += 1;
     }
 
-    if (!stampEvidence[cat]) {
-      stampEvidence[cat] = {
+    if (!stampEvidence[axis]) {
+      stampEvidence[axis] = {
         eventTitle: insc.evento_titulo || matchedEv?.titulo || 'Participação Confirmada',
         stampedAt:
           insc.frequencia_registrada_em
@@ -641,11 +762,12 @@ function computeRawStatsForUser(
       participantEventKeys.has(`title:${ev.titulo.trim().toLowerCase()}`);
     if (alreadyCounted) return;
     const cat = inferEventCategory(ev);
+    const axis = inferPassportAxis(ev);
     const h = ev.carga_horaria || 20;
     hoursByCategory[cat] += h;
     countByCategory[cat] += 1;
-    if (!stampEvidence[cat]) {
-      stampEvidence[cat] = {
+    if (!stampEvidence[axis]) {
+      stampEvidence[axis] = {
         eventTitle: ev.titulo,
         stampedAt: ev.data_formatada || 'Organização concluída',
         horas: h,
@@ -669,12 +791,15 @@ function computeRawStatsForUser(
     };
   });
 
-  const stamps: PassportStamp[] = ACADEMIC_CATEGORIES.map((cat) => {
-    const ev = stampEvidence[cat];
+  const stamps: PassportStamp[] = PASSPORT_AXES.map((axis) => {
+    const ev = stampEvidence[axis];
+    const meta = PASSPORT_AXIS_META[axis];
     return {
-      categoria: cat,
-      title: CATEGORY_META[cat].stampTitle,
-      subtitle: CATEGORY_META[cat].stampSubtitle,
+      axis,
+      categoria: meta.categoria,
+      label: meta.label,
+      title: meta.stampTitle,
+      subtitle: meta.stampSubtitle,
       stamped: Boolean(ev),
       eventTitle: ev?.eventTitle,
       stampedAt: ev?.stampedAt,
@@ -686,8 +811,8 @@ function computeRawStatsForUser(
   const passport: AcademicPassportSummary = {
     stamps,
     completedCount: completedPassportCount,
-    totalCount: ACADEMIC_CATEGORIES.length,
-    isJourneyComplete: completedPassportCount === ACADEMIC_CATEGORIES.length,
+    totalCount: PASSPORT_AXES.length,
+    isJourneyComplete: completedPassportCount === PASSPORT_AXES.length,
     totalHoras: horasComplementares,
   };
 
@@ -704,7 +829,7 @@ function computeRawStatsForUser(
   const badges: AcademicBadge[] = [
     {
       id: 'iniciacao_cientifica',
-      track: 'Trilha Científica',
+      track: 'Eixo Científico',
       title: 'Iniciação Científica',
       description: 'Participou com êxito de um evento do eixo Pesquisa.',
       criterion: '1 evento de Pesquisa concluído',
@@ -715,10 +840,10 @@ function computeRawStatsForUser(
     },
     {
       id: 'pesquisador_ativo',
-      track: 'Trilha Científica',
+      track: 'Eixo Científico',
       title: 'Pesquisador Ativo',
       description: 'Consolidou carga horária expressiva em pesquisa científica.',
-      criterion: '20h na trilha Pesquisa',
+      criterion: '20h no eixo Pesquisa',
       unlocked: researchHoursCount >= 20,
       current: Math.min(20, researchHoursCount),
       target: 20,
@@ -726,7 +851,7 @@ function computeRawStatsForUser(
     },
     {
       id: 'mestre_simposio',
-      track: 'Trilha Científica',
+      track: 'Eixo Científico',
       title: 'Mestre do Simpósio',
       description: 'Colecionou múltiplos certificados homologados no IFCE.',
       criterion: '3 certificados aprovados',
@@ -1116,7 +1241,7 @@ function buildInsignias(
   } else if (xpTotal >= 1300) {
     primary = {
       title: 'Acadêmico Platina',
-      subtitle: 'Trilha Consolidada',
+      subtitle: 'Eixo Consolidado',
       tier: 'sky',
     };
   } else if (xpTotal >= 700) {
@@ -1134,7 +1259,7 @@ function buildInsignias(
   } else {
     primary = {
       title: 'Explorador Acadêmico I',
-      subtitle: 'Trilha Inicial IFCE',
+      subtitle: 'Início no IFCE',
       tier: 'emerald',
     };
   }

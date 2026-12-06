@@ -917,11 +917,18 @@ export async function initPostgresSchema(): Promise<void> {
       NULL;
     END $$;
 
-    -- Safe migration: preserve existing active users so they are not locked out
+    -- Safe migration: only backfill legacy accounts created before email verification tokens existed
     UPDATE usuario
     SET email_verificado = TRUE,
         email_verificado_em = COALESCE(email_verificado_em, created_at, CURRENT_TIMESTAMP)
-    WHERE status_conta = 'ATIVO' AND email_verificado = FALSE;
+    WHERE status_conta = 'ATIVO'
+      AND email_verificado = FALSE
+      AND (
+        perfil <> 'PARTICIPANTE'
+        OR NOT EXISTS (
+          SELECT 1 FROM email_verification_tokens evt WHERE evt.id_usuario = usuario.id_usuario
+        )
+      );
 
     -- Safe migration: participants do not require administrative approval
     UPDATE usuario

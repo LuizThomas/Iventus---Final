@@ -13,6 +13,7 @@ interface EditEventModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (id_evento: number, updates: Partial<Evento>) => Promise<void> | void;
+  onDelete?: (id_evento: number) => Promise<void> | void;
 }
 
 export const EditEventModal: React.FC<EditEventModalProps> = ({
@@ -20,6 +21,7 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  onDelete,
 }) => {
   const [nome, setNome] = useState('');
   const [local, setLocal] = useState('');
@@ -36,6 +38,8 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
   const [imageError, setImageError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (evento) {
@@ -53,16 +57,18 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
       setImageError(null);
       setFormError(null);
       setIsSubmitting(false);
+      setConfirmDelete(false);
+      setIsDeleting(false);
     }
   }, [evento, isOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen && !isSubmitting) onClose();
+      if (e.key === 'Escape' && isOpen && !isSubmitting && !isDeleting) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
+  }, [isOpen, isSubmitting, isDeleting, onClose]);
 
   if (!isOpen || !evento) return null;
 
@@ -305,6 +311,59 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                   Cancelar Evento
                 </button>
               </div>
+
+              {onDelete && (
+                <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-white/10">
+                  {!confirmDelete ? (
+                    <button
+                      type="button"
+                      disabled={isSubmitting || isDeleting}
+                      onClick={() => setConfirmDelete(true)}
+                      className="w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all cursor-pointer min-h-[40px] border border-red-300 dark:border-red-800/80 bg-red-50/60 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Excluir Evento Permanentemente</span>
+                    </button>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 space-y-2.5">
+                      <p className="text-[11px] font-semibold text-red-800 dark:text-red-200 leading-snug">
+                        Excluir este evento removerá permanentemente todas as inscrições, frequências e feedbacks vinculados. Confirmar?
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => setConfirmDelete(false)}
+                          className="py-2 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          Manter
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={async () => {
+                            setIsDeleting(true);
+                            setFormError(null);
+                            try {
+                              await onDelete(evento.id_evento);
+                              onClose();
+                            } catch (err: any) {
+                              setFormError(err?.message || 'Não foi possível excluir o evento.');
+                              setConfirmDelete(false);
+                            } finally {
+                              setIsDeleting(false);
+                            }
+                          }}
+                          className="py-2 px-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+                        >
+                          {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          <span>{isDeleting ? 'Excluindo...' : 'Excluir'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
