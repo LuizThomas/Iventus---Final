@@ -1,0 +1,378 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    background-color: #f8fafc;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 10% 0%, rgba(16, 185, 129, 0.09) 0%, transparent 65%),
+      radial-gradient(ellipse 55% 40% at 92% 8%, rgba(14, 165, 233, 0.07) 0%, transparent 62%),
+      radial-gradient(ellipse 50% 45% at 50% 100%, rgba(16, 185, 129, 0.04) 0%, transparent 70%);
+    background-attachment: fixed;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  html.dark body {
+    background-color: #070b14;
+    background-image:
+      radial-gradient(ellipse 65% 48% at 12% 0%, rgba(16, 185, 129, 0.13) 0%, transparent 65%),
+      radial-gradient(ellipse 55% 44% at 90% 10%, rgba(14, 165, 233, 0.09) 0%, transparent 62%),
+      radial-gradient(ellipse 60% 40% at 50% 100%, rgba(16, 185, 129, 0.05) 0%, transparent 70%);
+    color: #f1f5f9;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.022em;
+  }
+
+  .font-mono,
+  code,
+  pre {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes ivFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ivFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.996);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ivModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.965) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ivShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes ivPulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
+@keyframes ivFloat3d {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-9px) scale(1.015);
+  }
+}
+
+.iv-fade-up {
+  animation: ivFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-in {
+  animation: ivFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.iv-modal-in {
+  animation: ivModalIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.iv-pulse-ring {
+  animation: ivPulseRing 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.iv-float-3d {
+  animation: ivFloat3d 4.2s ease-in-out infinite;
+}
+
+/* Zenith lighting top specular reflection for glassmorphic cards & surfaces */
+.iv-zenith-card {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.72),
+    0 12px 30px -12px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .iv-zenith-card {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 16px 36px -14px rgba(0, 0, 0, 0.45);
+}
+
+/* Subtle diagonal holographic sheen on hover for collector cards & podiums */
+.iv-holo-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.iv-holo-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.07) 44%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(167, 243, 208, 0.12) 54%,
+    transparent 64%
+  );
+  transform: translateX(-65%) rotate(8deg);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1), opacity 350ms ease;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.iv-holo-sheen:hover::after {
+  transform: translateX(65%) rotate(8deg);
+  opacity: 1;
+}
+
+.iv-skeleton {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: ivShimmer 1.4s infinite linear;
+}
+
+html.dark .iv-skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-fade-up,
+  .animate-fade-in,
+  .iv-modal-in,
+  .iv-pulse-ring,
+  .iv-float-3d,
+  .iv-skeleton {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .iv-holo-sheen::after {
+    display: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom scrollbar for data tables, chat drawer, and dialogs */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.65);
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.85);
+}
+
+.iv-chat-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.iv-chat-scroll::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.28);
+  border-radius: 9999px;
+}
+.iv-chat-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.55);
+}
+
+/* ============================================================================
+ * WCAG 2.1 AA Focus Visibility & Universal Accessibility Modes
+ * ============================================================================ */
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2.5px solid #10b981;
+    outline-offset: 2px;
+  }
+}
+
+/* Grayscale overlay without altering containing blocks of fixed elements */
+html.iv-a11y-grayscale::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  -webkit-backdrop-filter: grayscale(100%);
+  backdrop-filter: grayscale(100%);
+}
+
+/* High Contrast Mode (WCAG AAA-inspired pure dark canvas + yellow/white highlights) */
+html.iv-a11y-high-contrast {
+  color-scheme: dark;
+}
+
+html.iv-a11y-high-contrast body {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+}
+
+html.iv-a11y-high-contrast header,
+html.iv-a11y-high-contrast aside,
+html.iv-a11y-high-contrast footer,
+html.iv-a11y-high-contrast nav,
+html.iv-a11y-high-contrast section,
+html.iv-a11y-high-contrast article,
+html.iv-a11y-high-contrast [role='dialog'] {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+}
+
+html.iv-a11y-high-contrast h1,
+html.iv-a11y-high-contrast h2,
+html.iv-a11y-high-contrast h3,
+html.iv-a11y-high-contrast label,
+html.iv-a11y-high-contrast a {
+  color: #facc15 !important;
+}
+
+html.iv-a11y-high-contrast p,
+html.iv-a11y-high-contrast span,
+html.iv-a11y-high-contrast li,
+html.iv-a11y-high-contrast td,
+html.iv-a11y-high-contrast th {
+  color: #ffffff !important;
+}
+
+html.iv-a11y-high-contrast button {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #facc15 !important;
+  border: 1.5px solid #facc15 !important;
+}
+
+html.iv-a11y-high-contrast input,
+html.iv-a11y-high-contrast select,
+html.iv-a11y-high-contrast textarea {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+  border: 1.5px solid #ffffff !important;
+}
+
+html.iv-a11y-high-contrast *:focus-visible {
+  outline: 3px solid #facc15 !important;
+  outline-offset: 2px !important;
+}
+
+/* Highlight Links and Interactive Controls */
+html.iv-a11y-highlight-links a,
+html.iv-a11y-highlight-links button,
+html.iv-a11y-highlight-links [role='button'] {
+  text-decoration: underline !important;
+  text-underline-offset: 3px !important;
+  box-shadow: 0 0 0 1.5px rgba(245, 158, 11, 0.9) !important;
+}
+
+/* Dyslexia-Friendly Readable Typography */
+html.iv-a11y-dyslexia body,
+html.iv-a11y-dyslexia h1,
+html.iv-a11y-dyslexia h2,
+html.iv-a11y-dyslexia h3,
+html.iv-a11y-dyslexia p,
+html.iv-a11y-dyslexia span,
+html.iv-a11y-dyslexia a,
+html.iv-a11y-dyslexia button,
+html.iv-a11y-dyslexia label,
+html.iv-a11y-dyslexia input,
+html.iv-a11y-dyslexia textarea,
+html.iv-a11y-dyslexia select {
+  font-family: Verdana, Arial, 'Plus Jakarta Sans', sans-serif !important;
+  letter-spacing: 0.04em !important;
+  word-spacing: 0.12em !important;
+  line-height: 1.6 !important;
+}
+
+/* Reduce Motion Mode */
+html.iv-a11y-reduce-motion *,
+html.iv-a11y-reduce-motion *::before,
+html.iv-a11y-reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
