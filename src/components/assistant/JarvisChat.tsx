@@ -24,6 +24,7 @@ import {
   FileText,
   SlidersHorizontal,
   ClipboardCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   CategoriaEvento,
@@ -98,6 +99,7 @@ const VALID_TABS = new Set<ActiveTab>([
   'meus_eventos',
   'inscritos_frequencia',
   'feedbacks_eventos',
+  'relatorios',
   'moderacao_usuarios',
   'moderacao_certificados',
   'configuracoes',
@@ -109,6 +111,56 @@ const INITIAL_WIZARD_STATE: JarvisEventWizardState = {
   step: 'titulo',
   draft: {},
 };
+
+function buildFriendlyAssistantFallbackNotice(
+  status: number,
+  data: any
+): { notice: string; tone: 'warning' | 'info' } {
+  const code = String(data?.errorCode || '').toUpperCase();
+  const rawMessage = String(data?.message || '');
+
+  if (
+    code === 'GEMINI_QUOTA_EXCEEDED' ||
+    code === 'RATE_LIMITED' ||
+    status === 429 ||
+    /resource_exhausted|exceeded the quota|quota|rate.?limit|too many requests/i.test(rawMessage)
+  ) {
+    return {
+      tone: 'warning',
+      notice:
+        'O limite temporário de requisições da IA foi atingido no momento. Tente novamente em instantes ou, se persistir, verifique a chave e o plano da API no servidor. Enquanto isso, o modo local do Edu segue ativo para você.',
+    };
+  }
+
+  if (
+    code === 'GEMINI_AUTH_ERROR' ||
+    status === 401 ||
+    status === 403 ||
+    /acesso n[aã]o autorizado|permission_denied|api[_\s-]?key|unauthenticated|unauthorized/i.test(
+      rawMessage
+    )
+  ) {
+    return {
+      tone: 'warning',
+      notice:
+        'Não foi possível validar a credencial da IA no servidor no momento. Verifique a chave e o plano da API no painel do servidor; enquanto isso, os recursos locais do Edu continuam disponíveis.',
+    };
+  }
+
+  if (code === 'GEMINI_NOT_CONFIGURED') {
+    return {
+      tone: 'info',
+      notice:
+        'A integração de IA ainda não foi configurada no servidor. Estou respondendo pelo modo autônomo local do Edu.',
+    };
+  }
+
+  return {
+    tone: 'info',
+    notice:
+      'O serviço de IA está temporariamente indisponível no momento. Ativei o modo autônomo local do Edu para que você continue navegando e utilizando os recursos essenciais sem interrupções.',
+  };
+}
 
 function renderFormattedText(content: string): React.ReactNode {
   const lines = content.split('\n');
@@ -158,8 +210,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
     role: 'assistant',
     timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     content: canCreateEvents
-      ? `Olá, ${firstName}! Sou o **Jarvis**, seu assistente acadêmico e copiloto no IFCE Iventus. Posso criar eventos completos pelo chat, gerar capas personalizadas em PNG, redigir descrições e abrir sua frequência.`
-      : `Olá, ${firstName}! Sou o **Jarvis**, seu assistente acadêmico no IFCE Iventus. Posso acompanhar os 6 eixos do seu Passaporte Acadêmico, calcular horas complementares, localizar certificados e inscrever você em eventos.`,
+      ? `Olá, ${firstName}! Sou o **Edu** — *Conectando você à Educação*, seu assistente acadêmico e copiloto no IFCE Iventus. Posso criar eventos completos pelo chat, gerar capas personalizadas em PNG, redigir descrições e abrir sua frequência.`
+      : `Olá, ${firstName}! Sou o **Edu** — *Conectando você à Educação*, seu assistente acadêmico no IFCE Iventus. Posso acompanhar os 6 eixos do seu Passaporte Acadêmico, calcular horas complementares, localizar certificados e inscrever você em eventos.`,
   });
 
   const [isOpen, setIsOpen] = useState(false);
@@ -827,43 +879,46 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
         return;
       }
 
-      if (data?.errorCode === 'GEMINI_NOT_CONFIGURED' || response.status === 404) {
-        const local = resolveLocalLdsAssistant(clean, {
-          currentUser,
-          currentTab,
-          eventos,
-          inscricoes,
-          certificados,
-          allUsers,
-          feedbacks,
-        });
-        const execResult = await executeUiAction(local.action, clean);
-        const assistantMsg: LdsMessage = {
-          id: `jrv-${Date.now()}`,
-          role: 'assistant',
-          content: local.reply,
-          timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-          suggestedEvents: local.suggestedEvents || execResult.suggestedEvents,
-          quickOptions: local.quickOptions,
-          copilotCopy: local.copilotCopy,
-          copilotCover: local.copilotCover,
-          actionAppliedLabel: execResult.label,
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
+      if (response.status === 400 && data?.errorCode === 'EMPTY_MESSAGE') {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `jrv-empty-${Date.now()}`,
+            role: 'assistant',
+            content: 'Digite uma pergunta ou escolha uma das sugestões abaixo para o Edu ajudar você.',
+            timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
         return;
       }
 
-      const errorMsg: LdsMessage = {
-        id: `jrv-err-${Date.now()}`,
+      const fallbackMeta = buildFriendlyAssistantFallbackNotice(response.status, data);
+      const local = resolveLocalLdsAssistant(clean, {
+        currentUser,
+        currentTab,
+        eventos,
+        inscricoes,
+        certificados,
+        allUsers,
+        feedbacks,
+      });
+      const execResult = await executeUiAction(local.action, clean);
+      const assistantMsg: LdsMessage = {
+        id: `jrv-${Date.now()}`,
         role: 'assistant',
-        content:
-          data?.message ||
-          `Não foi possível obter resposta do Jarvis (HTTP ${response.status}). Tente novamente em instantes.`,
+        content: local.reply,
+        notice: fallbackMeta.notice,
+        noticeTone: fallbackMeta.tone,
         timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-        isError: true,
+        suggestedEvents: local.suggestedEvents || execResult.suggestedEvents,
+        quickOptions: local.quickOptions,
+        copilotCopy: local.copilotCopy,
+        copilotCover: local.copilotCover,
+        actionAppliedLabel: execResult.label,
       };
-      setMessages((prev) => [...prev, errorMsg]);
+      setMessages((prev) => [...prev, assistantMsg]);
     } catch {
+      const fallbackMeta = buildFriendlyAssistantFallbackNotice(503, null);
       const local = resolveLocalLdsAssistant(clean, {
         currentUser,
         currentTab,
@@ -880,6 +935,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
           id: `jrv-${Date.now()}`,
           role: 'assistant',
           content: local.reply,
+          notice: fallbackMeta.notice,
+          noticeTone: fallbackMeta.tone,
           timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
           suggestedEvents: local.suggestedEvents || execResult.suggestedEvents,
           quickOptions: local.quickOptions,
@@ -919,7 +976,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
           ) : (
             <img
               src={JARVIS_FACE_ICON}
-              alt="Jarvis"
+              alt="Edu"
               referrerPolicy="no-referrer"
               onError={() => setFaceIconFailed(true)}
               className="w-6 h-6 object-contain"
@@ -933,7 +990,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
       <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900 border border-emerald-400/35 overflow-hidden shrink-0 shadow-sm transition-all duration-300">
         <img
           src={JARVIS_FULLBODY_AVATAR}
-          alt="Avatar Jarvis"
+          alt="Avatar Edu"
           referrerPolicy="no-referrer"
           onError={() => setAvatarImgFailed(true)}
           className="w-full h-full object-cover object-top scale-[1.35] translate-y-0.5"
@@ -1276,7 +1333,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Jarvis — Assistente Acadêmico em Tela Cheia"
+          aria-label="Edu — Conectando você à Educação"
           className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-2xl p-0 sm:p-5 flex items-center justify-center overflow-hidden iv-fade-up"
         >
           {/* Subtle atmospheric studio backdrop */}
@@ -1293,11 +1350,10 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="font-display text-sm sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
-                      Jarvis
+                      Edu
                     </h2>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-emerald-300 whitespace-nowrap">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                      <span>Online</span>
+                    <span className="hidden sm:inline-block text-[11px] font-medium text-emerald-300 whitespace-nowrap">
+                      Conectando você à Educação
                     </span>
                   </div>
                   <p className="text-[11px] sm:text-xs text-slate-400 truncate mt-0.5">
@@ -1324,7 +1380,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                   onClick={() => setIsExpanded(false)}
                   className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
                   title="Minimizar para janela flutuante"
-                  aria-label="Minimizar Jarvis"
+                  aria-label="Minimizar Edu"
                 >
                   <Minimize2 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Minimizar</span>
@@ -1337,8 +1393,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     setIsOpen(false);
                   }}
                   className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/30 text-slate-300 hover:text-white transition-all cursor-pointer shrink-0"
-                  title="Fechar Jarvis"
-                  aria-label="Fechar Jarvis"
+                  title="Fechar Edu"
+                  aria-label="Fechar Edu"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1374,7 +1430,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                       ) : (
                         <img
                           src={JARVIS_FULLBODY_AVATAR}
-                          alt="Jarvis — Assistente Acadêmico 3D do IFCE"
+                          alt="Edu — Assistente Acadêmico 3D do IFCE"
                           referrerPolicy="no-referrer"
                           onError={() => setAvatarImgFailed(true)}
                           className="relative h-36 sm:h-60 md:h-72 w-auto object-contain iv-float-3d drop-shadow-[0_24px_42px_rgba(16,185,129,0.28)] select-none"
@@ -1389,7 +1445,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     {/* Welcoming Headline & Subtitle */}
                     <div className="space-y-1.5 sm:space-y-2 max-w-2xl px-1 sm:px-2">
                       <h1 className="font-display text-lg sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
-                        Olá! Sou o Jarvis, seu assistente acadêmico. Como posso ajudar você hoje?
+                        Olá! Sou o Edu — conectando você à Educação. Como posso ajudar hoje?
                       </h1>
                       <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
                         {canCreateEvents
@@ -1461,6 +1517,19 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                                 : 'bg-slate-800/80 text-slate-100 border border-white/10 rounded-bl-md'
                             }`}
                           >
+                            {msg.notice && (
+                              <div
+                                className={`mb-2.5 rounded-xl px-3 py-2 text-[11px] sm:text-xs leading-snug flex items-start gap-2 border ${
+                                  msg.noticeTone === 'warning'
+                                    ? 'bg-amber-500/10 border-amber-400/30 text-amber-200'
+                                    : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200'
+                                }`}
+                              >
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                <span>{msg.notice}</span>
+                              </div>
+                            )}
+
                             <div>{renderFormattedText(msg.content)}</div>
 
                             {msg.actionAppliedLabel && (
@@ -1494,8 +1563,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                       <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
                       <span>
                         {isPublishingDraft
-                          ? 'Jarvis está publicando seu evento...'
-                          : 'Jarvis está processando...'}
+                          ? 'Edu está publicando seu evento...'
+                          : 'Edu está processando...'}
                       </span>
                     </div>
                   )}
@@ -1534,7 +1603,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     placeholder={
                       wizardState.active
                         ? 'Responda ao passo atual ou digite "cancelar"...'
-                        : 'Digite sua dúvida ou comando para o Jarvis...'
+                        : 'Digite sua dúvida ou comando para o Edu...'
                     }
                     disabled={isSending || isPublishingDraft}
                     maxLength={1200}
@@ -1543,7 +1612,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                   <button
                     type="submit"
                     disabled={isSending || isPublishingDraft || !inputText.trim()}
-                    aria-label="Enviar mensagem para Jarvis"
+                    aria-label="Enviar mensagem para Edu"
                     className="px-3.5 sm:px-4 h-10 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs flex items-center gap-2 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
@@ -1562,7 +1631,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
       <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:right-6 lg:bottom-6 z-50 flex flex-col items-stretch sm:items-end gap-3 pointer-events-none">
         {isOpen && !isExpanded && (
           <section
-            aria-label="Janela do Assistente Acadêmico Jarvis"
+            aria-label="Janela do Assistente Acadêmico Edu"
             className="pointer-events-auto w-full sm:w-[420px] h-[min(560px,calc(100dvh-7.5rem))] bg-slate-900/95 backdrop-blur-2xl rounded-3xl border border-white/10 shadow-2xl shadow-black/65 text-slate-100 flex flex-col overflow-hidden iv-modal-in"
           >
             {/* Compact Header */}
@@ -1572,11 +1641,10 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="font-display text-sm font-bold tracking-tight text-white leading-none">
-                      Jarvis
+                      Edu
                     </h2>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                      <span>Online</span>
+                    <span className="text-[11px] font-medium text-emerald-300 truncate">
+                      Conectando você à Educação
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400 truncate mt-1">
@@ -1592,7 +1660,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                   onClick={() => setIsExpanded(true)}
                   className="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition-all cursor-pointer"
                   title="Expandir para tela cheia"
-                  aria-label="Expandir Jarvis para tela cheia"
+                  aria-label="Expandir Edu para tela cheia"
                 >
                   <Maximize2 className="w-4 h-4" />
                 </button>
@@ -1609,8 +1677,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                   type="button"
                   onClick={() => setIsOpen(false)}
                   className="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition-all cursor-pointer"
-                  title="Fechar Jarvis"
-                  aria-label="Fechar Jarvis"
+                  title="Fechar Edu"
+                  aria-label="Fechar Edu"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1638,6 +1706,19 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                           : 'bg-slate-800/85 text-slate-100 border border-white/10 rounded-bl-md'
                       }`}
                     >
+                      {msg.notice && (
+                        <div
+                          className={`mb-2 rounded-xl px-2.5 py-2 text-[11px] leading-snug flex items-start gap-1.5 border ${
+                            msg.noticeTone === 'warning'
+                              ? 'bg-amber-500/10 border-amber-400/30 text-amber-200'
+                              : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200'
+                          }`}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          <span>{msg.notice}</span>
+                        </div>
+                      )}
+
                       <div>{renderFormattedText(msg.content)}</div>
 
                       {msg.actionAppliedLabel && (
@@ -1662,8 +1743,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
                   <span>
                     {isPublishingDraft
-                      ? 'Jarvis está publicando seu evento...'
-                      : 'Jarvis está pensando...'}
+                      ? 'Edu está publicando seu evento...'
+                      : 'Edu está pensando...'}
                   </span>
                 </div>
               )}
@@ -1697,7 +1778,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 placeholder={
                   wizardState.active
                     ? 'Responda ao passo atual ou digite "cancelar"...'
-                    : 'Pergunte algo ao Jarvis...'
+                    : 'Pergunte algo ao Edu...'
                 }
                 disabled={isSending || isPublishingDraft}
                 maxLength={1200}
@@ -1706,7 +1787,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
               <button
                 type="submit"
                 disabled={isSending || isPublishingDraft || !inputText.trim()}
-                aria-label="Enviar mensagem para Jarvis"
+                aria-label="Enviar mensagem para Edu"
                 className="w-10 h-10 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white flex items-center justify-center transition-all disabled:opacity-40 cursor-pointer shrink-0"
               >
                 <Send className="w-4 h-4" />
@@ -1715,13 +1796,13 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
           </section>
         )}
 
-        {/* Traditional Green Floating Jarvis Button with Stylized Face Icon */}
+        {/* Traditional Green Floating Edu Button with Stylized Face Icon */}
         {!isExpanded && (
           <button
             type="button"
             onClick={handleToggleFloatingButton}
-            title={isOpen ? 'Fechar Jarvis' : 'Jarvis — Assistente Acadêmico IA'}
-            aria-label={isOpen ? 'Fechar assistente Jarvis' : 'Abrir assistente inteligente Jarvis'}
+            title={isOpen ? 'Fechar Edu' : 'Edu — Conectando você à Educação'}
+            aria-label={isOpen ? 'Fechar assistente Edu' : 'Abrir assistente inteligente Edu'}
             aria-expanded={isOpen}
             className="pointer-events-auto self-end group relative flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-700 text-white shadow-2xl shadow-emerald-950/35 dark:shadow-black/65 border border-emerald-400/40 ring-1 ring-white/15 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-105 active:scale-95 cursor-pointer"
           >
@@ -1739,7 +1820,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
               ) : (
                 <img
                   src={JARVIS_FACE_ICON}
-                  alt="Jarvis"
+                  alt="Edu"
                   referrerPolicy="no-referrer"
                   onError={() => setFaceIconFailed(true)}
                   className="w-8 h-8 sm:w-9 sm:h-9 object-contain drop-shadow-xs transition-transform duration-300 group-hover:scale-105"

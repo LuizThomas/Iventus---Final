@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { Certificado } from '../types';
+import { Certificado, Evento, EventoAuditLog } from '../types';
 
 function drawCertificatePage(doc: jsPDF, certificado: Certificado): void {
   const width = doc.internal.pageSize.getWidth();
@@ -25,11 +25,6 @@ function drawCertificatePage(doc: jsPDF, certificado: Certificado): void {
   doc.rect(width - 20, 8, 12, 12, 'F');
   doc.rect(8, height - 20, 12, 12, 'F');
   doc.rect(width - 20, height - 20, 12, 12, 'F');
-
-  // Red accent dots (characteristic of IFCE logo)
-  doc.setFillColor(220, 38, 38);
-  doc.circle(28, 28, 3.5, 'F');
-  doc.circle(width - 28, 28, 3.5, 'F');
 
   // Institution Header
   doc.setFont('helvetica', 'bold');
@@ -201,4 +196,369 @@ export function gerarCertificadosLotePDF(certificados: Certificado[], eventoTitu
   );
   doc.save(`IFCE_Certificados_Lote_${cleanTitle}.pdf`);
 }
+
+export interface RelatorioSessaoResumo {
+  titulo: string;
+  dia: string;
+  horario: string;
+  contaPercentual: boolean;
+  presentes: number;
+  justificadas: number;
+  faltas: number;
+}
+
+export interface RelatorioEventoPDFData {
+  evento: Evento;
+  emitidoPor: string;
+  inscritosConfirmados: number;
+  taxaOcupacaoPct: number;
+  taxaPresencaPct: number;
+  totalPresentes: number;
+  totalJustificadas: number;
+  totalFaltas: number;
+  certificadosEmitidos: number;
+  notaMedia: number | null;
+  totalFeedbacks: number;
+  siteAverages: {
+    mediaInscritosPorEvento: number;
+    mediaOcupacaoPct: number;
+    mediaPresencaPct: number;
+    mediaCertificadosPorEvento: number;
+    mediaNotaGeral: number | null;
+  };
+  sessoes: RelatorioSessaoResumo[];
+  logs: EventoAuditLog[];
+}
+
+export function gerarRelatorioEventoPDF(data: RelatorioEventoPDFData): void {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const margin = 15;
+  const contentWidth = width - margin * 2;
+  let y = 16;
+
+  const drawLetterheadHeader = () => {
+    // Official IFCE green letterhead top stripe (#15803d)
+    doc.setFillColor(21, 128, 61);
+    doc.rect(0, 0, width, 6, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('REPÚBLICA FEDERATIVA DO BRASIL · MINISTÉRIO DA EDUCAÇÃO', width / 2, 13, {
+      align: 'center',
+    });
+
+    doc.setFontSize(11.5);
+    doc.setTextColor(21, 128, 61);
+    doc.text('INSTITUTO FEDERAL DE EDUCAÇÃO, CIÊNCIA E TECNOLOGIA DO CEARÁ', width / 2, 18.5, {
+      align: 'center',
+    });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      'CAMPUS CEDRO · SISTEMA IFCE IVENTUS · RELATÓRIO ANALÍTICO INSTITUCIONAL',
+      width / 2,
+      23.5,
+      { align: 'center' }
+    );
+
+    doc.setDrawColor(21, 128, 61);
+    doc.setLineWidth(0.7);
+    doc.line(margin, 27, width - margin, 27);
+  };
+
+  const ensureSpace = (neededMm: number) => {
+    if (y + neededMm <= height - 20) return;
+    doc.addPage('a4', 'portrait');
+    drawLetterheadHeader();
+    y = 34;
+  };
+
+  drawLetterheadHeader();
+  y = 35;
+
+  // Report Title Block
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
+  const titleLines = doc.splitTextToSize(data.evento.titulo, contentWidth);
+  doc.text(titleLines, margin, y);
+  y += titleLines.length * 6 + 2;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  const metaLine = `Eixo: ${data.evento.categoria || 'Acadêmico'}  |  Status: ${
+    data.evento.status
+  }  |  Modalidade: ${data.evento.modalidade}  |  Carga Horária: ${
+    data.evento.carga_horaria || 20
+  }h`;
+  doc.text(metaLine, margin, y);
+  y += 5;
+  doc.text(
+    `Data: ${data.evento.data_formatada || data.evento.data_inicio}  |  Local: ${data.evento.local}`,
+    margin,
+    y
+  );
+  y += 5;
+
+  const coOrgText =
+    data.evento.co_organizadores_nomes && data.evento.co_organizadores_nomes.length > 0
+      ? `  |  Co-organizadores: ${data.evento.co_organizadores_nomes.join(', ')}`
+      : '';
+  const coordLines = doc.splitTextToSize(
+    `Organizador Principal: ${data.evento.organizador_nome || 'Coordenação IFCE'}${coOrgText}`,
+    contentWidth
+  );
+  doc.text(coordLines, margin, y);
+  y += coordLines.length * 4.5 + 2;
+
+  const certRuleText =
+    data.evento.emite_certificado === false
+      ? 'Regra de Certificação: Este evento não emite certificado automático.'
+      : `Regra de Certificação: Emite certificado com mínimo de ${
+          data.evento.percentual_minimo_presenca ?? 75
+        }% de frequência acumulada.`;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(21, 128, 61);
+  doc.text(certRuleText, margin, y);
+  y += 8;
+
+  // Comparative Metrics Section: Event vs Site Average
+  ensureSpace(48);
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(margin, y, contentWidth, 42, 2, 2, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text('INDICADORES COMPARATIVOS (EVENTO VS. MÉDIA DA PLATAFORMA)', margin + 4, y + 6.5);
+
+  const drawComparativeMetric = (
+    label: string,
+    eventVal: string,
+    siteVal: string,
+    eventPct: number,
+    sitePct: number,
+    colX: number,
+    rowY: number,
+    colWidth: number
+  ) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(71, 85, 105);
+    doc.text(label, colX, rowY);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(21, 128, 61);
+    doc.text(eventVal, colX, rowY + 4.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Média site: ${siteVal}`, colX + 24, rowY + 4.5);
+
+    // Event bar
+    doc.setFillColor(226, 232, 240);
+    doc.roundedRect(colX, rowY + 6.5, colWidth, 2.2, 1, 1, 'F');
+    doc.setFillColor(22, 163, 74);
+    doc.roundedRect(
+      colX,
+      rowY + 6.5,
+      Math.max(2, (Math.min(100, Math.max(0, eventPct)) / 100) * colWidth),
+      2.2,
+      1,
+      1,
+      'F'
+    );
+
+    // Site avg thin comparison bar
+    doc.setFillColor(226, 232, 240);
+    doc.roundedRect(colX, rowY + 9.6, colWidth, 1.5, 0.7, 0.7, 'F');
+    doc.setFillColor(100, 116, 139);
+    doc.roundedRect(
+      colX,
+      rowY + 9.6,
+      Math.max(2, (Math.min(100, Math.max(0, sitePct)) / 100) * colWidth),
+      1.5,
+      0.7,
+      0.7,
+      'F'
+    );
+  };
+
+  const halfW = (contentWidth - 14) / 2;
+  drawComparativeMetric(
+    'Ocupação de Vagas',
+    `${data.taxaOcupacaoPct}%`,
+    `${data.siteAverages.mediaOcupacaoPct}%`,
+    data.taxaOcupacaoPct,
+    data.siteAverages.mediaOcupacaoPct,
+    margin + 4,
+    y + 13,
+    halfW
+  );
+  drawComparativeMetric(
+    'Taxa de Presença (P + J)',
+    `${data.taxaPresencaPct}%`,
+    `${data.siteAverages.mediaPresencaPct}%`,
+    data.taxaPresencaPct,
+    data.siteAverages.mediaPresencaPct,
+    margin + halfW + 10,
+    y + 13,
+    halfW
+  );
+  drawComparativeMetric(
+    'Inscritos Confirmados',
+    `${data.inscritosConfirmados}`,
+    `${data.siteAverages.mediaInscritosPorEvento}`,
+    Math.min(100, Math.round((data.inscritosConfirmados / Math.max(1, data.evento.limite_vagas || 100)) * 100)),
+    data.siteAverages.mediaOcupacaoPct,
+    margin + 4,
+    y + 27,
+    halfW
+  );
+  drawComparativeMetric(
+    'Certificados / Avaliação',
+    `${data.certificadosEmitidos} cert. (${data.notaMedia !== null ? data.notaMedia.toFixed(1) : '—'}/5)`,
+    `${data.siteAverages.mediaCertificadosPorEvento} (${data.siteAverages.mediaNotaGeral !== null ? data.siteAverages.mediaNotaGeral.toFixed(1) : '—'}/5)`,
+    data.inscritosConfirmados > 0
+      ? Math.round((data.certificadosEmitidos / data.inscritosConfirmados) * 100)
+      : 0,
+    50,
+    margin + halfW + 10,
+    y + 27,
+    halfW
+  );
+
+  y += 48;
+
+  // Attendance P/J/F Summary
+  ensureSpace(18);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text('RESUMO CONSOLIDADO DE FREQUÊNCIA', margin, y);
+  y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(51, 65, 85);
+  doc.text(
+    `Presenças (P): ${data.totalPresentes}   |   Faltas Justificadas (J): ${data.totalJustificadas}   |   Faltas (F): ${data.totalFaltas}   |   Feedbacks recebidos: ${data.totalFeedbacks}`,
+    margin,
+    y
+  );
+  y += 8;
+
+  // Sessions Breakdown
+  ensureSpace(24);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`CRONOGRAMA E SESSÕES (${data.sessoes.length})`, margin, y);
+  y += 4;
+
+  // Table header
+  doc.setFillColor(21, 128, 61);
+  doc.rect(margin, y, contentWidth, 6.5, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(255, 255, 255);
+  doc.text('Atividade / Sessão', margin + 2, y + 4.4);
+  doc.text('Dia / Horário', margin + 88, y + 4.4);
+  doc.text('Regra', margin + 132, y + 4.4);
+  doc.text('P / J / F', margin + 154, y + 4.4);
+  y += 6.5;
+
+  if (data.sessoes.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Nenhuma subatividade específica cadastrada.', margin + 2, y + 5);
+    y += 8;
+  } else {
+    data.sessoes.forEach((sess, idx) => {
+      ensureSpace(8);
+      if (idx % 2 === 1) {
+        doc.setFillColor(248, 250, 252);
+        doc.rect(margin, y, contentWidth, 6.5, 'F');
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(30, 41, 59);
+      doc.text(sess.titulo.slice(0, 46), margin + 2, y + 4.4);
+      doc.text(`${sess.dia || '—'} ${sess.horario || ''}`.slice(0, 24), margin + 88, y + 4.4);
+      doc.text(sess.contaPercentual ? 'Conta %' : 'Livre', margin + 132, y + 4.4);
+      doc.setFont('courier', 'bold');
+      doc.text(`${sess.presentes}P/${sess.justificadas}J/${sess.faltas}F`, margin + 154, y + 4.4);
+      y += 6.5;
+    });
+  }
+
+  y += 6;
+
+  // Audit Logs Summary
+  ensureSpace(24);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`LOGS RECENTES DE AUDITORIA (${data.logs.length})`, margin, y);
+  y += 4;
+
+  const logsToPrint = data.logs.slice(0, 12);
+  if (logsToPrint.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Sem registros de auditoria para este evento.', margin, y + 4);
+    y += 8;
+  } else {
+    logsToPrint.forEach((entry) => {
+      const detailText = `${new Date(entry.created_at).toLocaleString('pt-BR')} · ${
+        entry.autor_nome
+      } — ${entry.detalhes || entry.acao}`;
+      const wrapped = doc.splitTextToSize(detailText, contentWidth - 4);
+      ensureSpace(wrapped.length * 4 + 3);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(51, 65, 85);
+      doc.text(wrapped, margin + 2, y + 3.5);
+      y += wrapped.length * 4 + 2;
+    });
+  }
+
+  // Footers across all pages
+  const pageCount = doc.getNumberOfPages();
+  for (let p = 1; p <= pageCount; p += 1) {
+    doc.setPage(p);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.4);
+    doc.line(margin, height - 14, width - margin, height - 14);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `IFCE Iventus · Documento emitido por ${data.emitidoPor} em ${new Date().toLocaleString('pt-BR')}`,
+      margin,
+      height - 9.5
+    );
+    doc.text(`Página ${p} de ${pageCount}`, width - margin, height - 9.5, { align: 'right' });
+  }
+
+  const cleanTitle = (data.evento.titulo || 'Relatorio').replace(/[^a-zA-Z0-9]/g, '_');
+  doc.save(`IFCE_Relatorio_${cleanTitle}.pdf`);
+}
+
 

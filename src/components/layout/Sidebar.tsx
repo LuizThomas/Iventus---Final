@@ -14,6 +14,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  BarChart3,
 } from 'lucide-react';
 import { PerfilUsuario } from '../../types';
 import { Logo } from '../common/Logo';
@@ -26,6 +27,7 @@ export type ActiveTab =
   | 'meus_eventos'
   | 'inscritos_frequencia'
   | 'feedbacks_eventos'
+  | 'relatorios'
   | 'moderacao_usuarios'
   | 'moderacao_certificados'
   | 'configuracoes'
@@ -142,6 +144,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               icon: ClipboardCheck,
             },
             {
+              id: 'relatorios',
+              label: 'Dashboard e Relatórios',
+              icon: BarChart3,
+            },
+            {
               id: 'feedbacks_eventos',
               label: 'Feedbacks e Avaliações',
               icon: MessageSquareText,
@@ -169,6 +176,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label: 'Homologar Certificados',
               icon: FileCheck2,
               badge: pendingCertificatesCount,
+            },
+            {
+              id: 'relatorios',
+              label: 'Dashboard e Relatórios',
+              icon: BarChart3,
             },
             {
               id: 'feedbacks_eventos',

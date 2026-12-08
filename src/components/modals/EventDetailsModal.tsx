@@ -1,9 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { X, Heart, Calendar, Clock, MapPin, ShieldCheck, AlertCircle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import {
+  X,
+  Heart,
+  Calendar,
+  Clock,
+  MapPin,
+  ShieldCheck,
+  AlertCircle,
+  Award,
+  Users,
+} from 'lucide-react';
 import { Evento, Atividade, PerfilUsuario } from '../../types';
 import { EventBanner } from '../../utils/eventImages';
 import { getEventTheme } from '../../utils/eventThemes';
 import { openLegalDocumentModal } from '../../utils/accessibility';
+import { getRetentionCountdownLabel } from '../../utils/eventHelpers';
 
 interface EventDetailsModalProps {
   evento: Evento | null;
@@ -45,11 +57,15 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !evento) return null;
+  if (!isOpen || !evento || typeof document === 'undefined') return null;
 
   const eventAtividades = atividades.filter((a) => a.id_evento === evento.id_evento);
   const theme = getEventTheme(evento);
   const TypeIcon = theme.icon;
+  const retentionLabel = getRetentionCountdownLabel(evento);
+  const coOrgNames = evento.co_organizadores_nomes || [];
+  const emitsCert = evento.emite_certificado !== false;
+  const minPct = evento.percentual_minimo_presenca ?? 75;
 
   const handleConfirmInscricao = () => {
     if (!lgpdAccepted) {
@@ -62,18 +78,24 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     onInscrever(evento.id_evento);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="event-details-modal-title"
+      className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="event-details-modal-title"
+        className="relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto"
+      >
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 sm:top-5 sm:right-5 w-10 h-10 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-all duration-300 hover:scale-105 cursor-pointer z-10"
+          className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 w-10 h-10 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-all duration-300 hover:scale-105 cursor-pointer z-10"
           aria-label="Fechar detalhes do evento"
         >
           <X className="w-5 h-5" />
@@ -83,7 +105,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
           {/* Left Column */}
           <div className="w-full md:w-64 shrink-0 flex flex-col justify-between">
             <div className="space-y-4">
-              <div className="w-full h-48 sm:h-52 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 rounded-2xl overflow-hidden shadow-md group">
+              <div className="w-full h-44 sm:h-52 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 rounded-2xl overflow-hidden shadow-md group">
                 <EventBanner
                   evento={evento}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
@@ -97,6 +119,16 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                     {evento.organizador_nome || 'IFCE Docente'}
                   </span>
                 </div>
+                {coOrgNames.length > 0 && (
+                  <div className="pt-1 border-t border-slate-200/60 dark:border-white/10">
+                    <span className="text-slate-500 dark:text-slate-400 block mb-0.5 inline-flex items-center gap-1">
+                      <Users className="w-3 h-3" /> Co-organizadores:
+                    </span>
+                    <span className="font-medium text-slate-700 dark:text-slate-200 block leading-snug">
+                      {coOrgNames.join(', ')}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-500 dark:text-slate-400">Modalidade:</span>
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">
@@ -109,7 +141,23 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                     {evento.inscritos_count || 0} / {evento.limite_vagas || 100} vagas
                   </span>
                 </div>
+                <div className="pt-1 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                    <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Certificação:
+                  </span>
+                  <span className="font-semibold text-right text-slate-800 dark:text-slate-100">
+                    {emitsCert ? `Mín. ${minPct}%` : 'Não emite'}
+                  </span>
+                </div>
               </div>
+
+              {retentionLabel && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Evento {evento.status.toLowerCase()} · {retentionLabel}</span>
+                </div>
+              )}
             </div>
 
             <div className="pt-5 hidden md:flex items-center gap-2.5">
@@ -153,17 +201,21 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
           </div>
 
           {/* Right Column */}
-          <div className="flex-1 space-y-4 pr-0 sm:pr-6">
+          <div className="flex-1 space-y-4 pr-0 sm:pr-6 min-w-0">
             <div>
-              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <div className="flex flex-wrap items-center gap-2 mb-1.5 text-xs">
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${theme.badgeClass}`}
                 >
                   <TypeIcon className="w-3.5 h-3.5 shrink-0" />
                   <span>{theme.tipo}</span>
                 </span>
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  {evento.carga_horaria || 20}h certificadas
+                <span className="font-semibold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+                  {evento.carga_horaria || 20}h
+                </span>
+                <span aria-hidden="true" className="text-slate-400">·</span>
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  {emitsCert ? `Certificado com ${minPct}% de frequência` : 'Sem certificado'}
                 </span>
               </div>
               <h2
@@ -212,7 +264,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
               <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                 Descrição do Evento
               </span>
-              <div className="p-4 bg-slate-50/80 dark:bg-slate-800/60 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-white/10 text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line min-h-[110px]">
+              <div className="p-4 bg-slate-50/80 dark:bg-slate-800/60 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-white/10 text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line min-h-[100px]">
                 {evento.descricao}
               </div>
             </div>
@@ -220,7 +272,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
             {eventAtividades.length > 0 && (
               <div className="pt-1">
                 <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                  Atividades e Minicursos Vinculados
+                  Cronograma Oficial & Subatividades ({eventAtividades.length})
                 </span>
                 <div className="space-y-2">
                   {eventAtividades.map((atv) => (
@@ -232,9 +284,10 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                         <p className="font-bold text-slate-900 dark:text-slate-100">
                           {atv.titulo}
                         </p>
-                        <p className="text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
-                          {atv.tipo} · Carga horária: {atv.carga_horaria || 20}h · Limite:{' '}
-                          {atv.limite_vagas} vagas
+                        <p className="text-slate-600 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+                          {atv.dia || evento.data_formatada || 'Dia único'} ·{' '}
+                          {atv.horario || evento.horario_formatado || 'Horário padrão'} ·{' '}
+                          {atv.conta_percentual !== false ? 'Conta % p/ certificado' : 'Sessão livre'}
                         </p>
                       </div>
                     </div>
@@ -340,7 +393,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
-

@@ -20,7 +20,7 @@ import { ThemeToggle } from '../common/ThemeToggle';
 import { Usuario } from '../../types';
 
 interface LoginViewProps {
-  onAuthSuccess: (user: Usuario, token: string) => void;
+  onAuthSuccess: (user: Usuario, token: string) => Promise<void> | void;
   onGoToRegister: () => void;
   onGoToForgotPassword: () => void;
   demoMode?: boolean;
@@ -135,7 +135,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         return;
       }
 
-      onAuthSuccess(data.user, data.token);
+      await onAuthSuccess(data.user, data.token);
     } catch {
       setErrorInfo({
         message: 'Não foi possível conectar ao servidor de autenticação. Tente novamente.',
@@ -221,7 +221,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
       const data = await response.json().catch(() => ({}));
       if (response.ok && data.success && data.token && data.user) {
-        onAuthSuccess(data.user, data.token);
+        await onAuthSuccess(data.user, data.token);
         return;
       }
 

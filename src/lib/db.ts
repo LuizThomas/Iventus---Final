@@ -107,6 +107,7 @@ export interface InMemoryEvent {
   id_evento: number;
   id_organizador: number;
   organizador_nome: string;
+  co_organizadores_ids?: number[];
   titulo: string;
   descricao: string;
   banner_url: string | null;
@@ -117,6 +118,9 @@ export interface InMemoryEvent {
   local: string;
   modalidade: 'Presencial' | 'Online';
   status: 'RASCUNHO' | 'PUBLICADO' | 'ENCERRADO' | 'CANCELADO';
+  status_alterado_em?: string | null;
+  emite_certificado?: boolean;
+  percentual_minimo_presenca?: number;
   categoria?: 'Ensino' | 'Pesquisa' | 'Extensão' | 'Workshop';
   tipo_evento?: string;
   carga_horaria?: number;
@@ -132,6 +136,9 @@ export interface InMemoryActivity {
   titulo: string;
   descricao?: string;
   tipo: string;
+  dia?: string;
+  horario?: string;
+  conta_percentual?: boolean;
   data_hora_inicio: string;
   data_hora_fim: string;
   local: string;
@@ -152,7 +159,9 @@ export interface InMemoryEventInscription {
 export interface InMemoryAttendance {
   id_frequencia: number;
   id_inscricao: number;
+  id_atividade?: number;
   presente: boolean;
+  status_presenca?: 'P' | 'F' | 'J';
   data_registro: string;
 }
 
@@ -180,6 +189,16 @@ export interface InMemoryEventFeedback {
   nota: number;
   comentario: string | null;
   check_in_confirmado: boolean;
+  created_at: string;
+}
+
+export interface InMemoryEventLog {
+  id_log: number;
+  id_evento: number;
+  autor_id?: number | null;
+  autor_nome: string;
+  acao: string;
+  detalhes?: string | null;
   created_at: string;
 }
 
@@ -341,6 +360,7 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         id_evento: 2,
         id_organizador: 5,
         organizador_nome: 'Lyrane Brito Bezerra',
+        co_organizadores_ids: [3],
         titulo: 'Workshop de IA',
         descricao:
           'Workshop imersivo abordando Modelos de Linguagem de Grande Escala (LLMs), Visão Computacional e agentes inteligentes aplicados à resolução de problemas regionais e automação sustentável no estado do Ceará.',
@@ -350,6 +370,9 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         inicio_inscricoes: '2024-04-10 00:00:00',
         fim_inscricoes: '2024-05-19 23:59:59',
         status: 'CANCELADO',
+        status_alterado_em: new Date().toISOString(),
+        emite_certificado: true,
+        percentual_minimo_presenca: 75,
         local: 'Online',
         modalidade: 'Online',
         categoria: 'Workshop',
@@ -364,6 +387,7 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         id_evento: 3,
         id_organizador: 3,
         organizador_nome: 'Saulo Bezerra',
+        co_organizadores_ids: [],
         titulo: 'Mostra Científica IFCE',
         descricao:
           'Apresentação de artigos, banners científicos e protótipos de engenharia e computação desenvolvidos pelos grupos de pesquisa do IFCE. Espaço propício para networking com pesquisadores, empresas juniores e fomento à inovação.',
@@ -373,6 +397,9 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         inicio_inscricoes: '2024-05-01 00:00:00',
         fim_inscricoes: '2024-06-04 23:59:59',
         status: 'PUBLICADO',
+        status_alterado_em: null,
+        emite_certificado: true,
+        percentual_minimo_presenca: 75,
         local: 'Campus Cedro - IFCE',
         modalidade: 'Presencial',
         categoria: 'Pesquisa',
@@ -387,6 +414,7 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         id_evento: 4,
         id_organizador: 2,
         organizador_nome: 'Lucas Nogueira',
+        co_organizadores_ids: [],
         titulo: 'Palestra Inovação e Tecnologia',
         descricao:
           'Discussão sobre as novas fronteiras da computação em nuvem, metodologias ágeis em equipes multidisciplinares e práticas de Clean Architecture em projetos de alta escala.',
@@ -396,6 +424,9 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         inicio_inscricoes: '2024-05-15 00:00:00',
         fim_inscricoes: '2024-06-09 23:59:59',
         status: 'RASCUNHO',
+        status_alterado_em: null,
+        emite_certificado: true,
+        percentual_minimo_presenca: 75,
         local: 'Campus Cedro - IFCE',
         modalidade: 'Presencial',
         categoria: 'Extensão',
@@ -410,6 +441,7 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         id_evento: 5,
         id_organizador: 4,
         organizador_nome: 'José Olinda',
+        co_organizadores_ids: [3],
         titulo: 'Minicurso de Python',
         descricao:
           'Minicurso prático com foco em análise exploratória de dados, manipulação com Pandas e visualização gráfica com Seaborn e Matplotlib para iniciação científica.',
@@ -419,6 +451,9 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         inicio_inscricoes: '2024-05-20 00:00:00',
         fim_inscricoes: '2024-06-11 23:59:59',
         status: 'PUBLICADO',
+        status_alterado_em: null,
+        emite_certificado: true,
+        percentual_minimo_presenca: 75,
         local: 'Online',
         modalidade: 'Online',
         categoria: 'Workshop',
@@ -433,6 +468,7 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         id_evento: 6,
         id_organizador: 3,
         organizador_nome: 'Saulo Bezerra',
+        co_organizadores_ids: [],
         titulo: 'Simpósio de Pesquisa',
         descricao:
           'Encontro com avaliadores externos, bancas de qualificação e palestras magnas sobre fomento à pesquisa pelo CNPq e FUNCAP no interior cearense.',
@@ -442,6 +478,9 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         inicio_inscricoes: '2024-05-25 00:00:00',
         fim_inscricoes: '2024-06-14 23:59:59',
         status: 'PUBLICADO',
+        status_alterado_em: null,
+        emite_certificado: true,
+        percentual_minimo_presenca: 75,
         local: 'Campus Cedro - IFCE',
         modalidade: 'Presencial',
         categoria: 'Pesquisa',
@@ -456,6 +495,7 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         id_evento: 7,
         id_organizador: 2,
         organizador_nome: 'Lucas Nogueira',
+        co_organizadores_ids: [],
         titulo: 'E.A.G.L.E. 2026 — Desafio & Liderança',
         descricao:
           'Encontro Acadêmico de Grandes Lideranças Estudantis e Extensão Tecnológica com gincanas de inovação e maratona de soluções integrando os campi do IFCE.',
@@ -465,6 +505,9 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         inicio_inscricoes: '2026-08-01 00:00:00',
         fim_inscricoes: '2026-09-29 23:59:59',
         status: 'PUBLICADO',
+        status_alterado_em: null,
+        emite_certificado: true,
+        percentual_minimo_presenca: 75,
         local: 'Auditório Principal - IFCE',
         modalidade: 'Presencial',
         categoria: 'Extensão',
@@ -479,6 +522,7 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         id_evento: 8,
         id_organizador: 4,
         organizador_nome: 'José Olinda',
+        co_organizadores_ids: [],
         titulo: 'Semana da Computação 2023',
         descricao:
           'Edição histórica com oficinas de Arduino, maratona de programação competitiva e painel sobre mulheres na tecnologia.',
@@ -488,6 +532,9 @@ export const inMemoryEvents: InMemoryEvent[] = isDemoModeEnabled()
         inicio_inscricoes: '2023-04-01 00:00:00',
         fim_inscricoes: '2023-05-11 23:59:59',
         status: 'ENCERRADO',
+        status_alterado_em: new Date().toISOString(),
+        emite_certificado: true,
+        percentual_minimo_presenca: 75,
         local: 'Campus Cedro - IFCE',
         modalidade: 'Presencial',
         categoria: 'Ensino',
@@ -509,12 +556,31 @@ export const inMemoryActivities: InMemoryActivity[] = isDemoModeEnabled()
         titulo: 'Palestra Magna: Engenharia de Software Moderna e Cloud',
         descricao: 'Palestra inaugural sobre arquiteturas resilientes e observabilidade.',
         tipo: 'Palestra',
+        dia: '16/05/2024',
+        horario: '09:00h - 11:30h',
+        conta_percentual: true,
         data_hora_inicio: '2024-05-16 09:00:00',
         data_hora_fim: '2024-05-16 11:30:00',
         local: 'Auditório Central',
         limite_vagas: 120,
-        carga_horaria: 20,
+        carga_horaria: 10,
         created_at: '2024-03-05T10:00:00Z',
+      },
+      {
+        id_atividade: 5,
+        id_evento: 1,
+        titulo: 'Oficina Prática: APIs Serverless e PostgreSQL',
+        descricao: 'Sessão prática de desenvolvimento back-end.',
+        tipo: 'Oficina / Workshop',
+        dia: '17/05/2024',
+        horario: '14:00h - 17:30h',
+        conta_percentual: true,
+        data_hora_inicio: '2024-05-17 14:00:00',
+        data_hora_fim: '2024-05-17 17:30:00',
+        local: 'Lab. Informática 02',
+        limite_vagas: 120,
+        carga_horaria: 10,
+        created_at: '2024-03-05T10:05:00Z',
       },
       {
         id_atividade: 2,
@@ -522,6 +588,9 @@ export const inMemoryActivities: InMemoryActivity[] = isDemoModeEnabled()
         titulo: 'Workshop Prático: Agentes Inteligentes com LLMs',
         descricao: 'Construção de aplicações com modelos generativos.',
         tipo: 'Workshop',
+        dia: '20/05/2024',
+        horario: '14:00h - 18:00h',
+        conta_percentual: true,
         data_hora_inicio: '2024-05-20 14:00:00',
         data_hora_fim: '2024-05-20 18:00:00',
         local: 'Sala Virtual Google Meet',
@@ -535,6 +604,9 @@ export const inMemoryActivities: InMemoryActivity[] = isDemoModeEnabled()
         titulo: 'Mostra Científica: Apresentação de Pôsteres e Protótipos',
         descricao: 'Avaliação presencial de trabalhos de pesquisa.',
         tipo: 'Apresentação de Artigos',
+        dia: '05/06/2024',
+        horario: '13:00h - 17:00h',
+        conta_percentual: true,
         data_hora_inicio: '2024-06-05 13:00:00',
         data_hora_fim: '2024-06-05 17:00:00',
         local: 'Pátio Acadêmico IFCE',
@@ -548,6 +620,9 @@ export const inMemoryActivities: InMemoryActivity[] = isDemoModeEnabled()
         titulo: 'Minicurso: Python para Ciência de Dados',
         descricao: 'Hands-on com NumPy, Pandas e visualização de dados.',
         tipo: 'Minicurso',
+        dia: '12/06/2024',
+        horario: '14:00h - 18:00h',
+        conta_percentual: true,
         data_hora_inicio: '2024-06-12 14:00:00',
         data_hora_fim: '2024-06-12 18:00:00',
         local: 'Laboratório Virtual',
@@ -579,7 +654,19 @@ export const inMemoryInscriptions: InMemoryEventInscription[] = isDemoModeEnable
     ]
   : [];
 
-export const inMemoryAttendances: InMemoryAttendance[] = [];
+export const inMemoryAttendances: InMemoryAttendance[] = isDemoModeEnabled()
+  ? [
+      {
+        id_frequencia: 1,
+        id_inscricao: 1,
+        id_atividade: 1,
+        presente: true,
+        status_presenca: 'P',
+        data_registro: '2024-05-16T10:00:00Z',
+      },
+    ]
+  : [];
+
 export const inMemoryCertificates: InMemoryCertificate[] = isDemoModeEnabled()
   ? [
       {
@@ -603,6 +690,28 @@ export const inMemoryCertificates: InMemoryCertificate[] = isDemoModeEnabled()
 
 export const inMemoryFavorites = new Map<number, number[]>([[1, [1, 3]]]);
 export const inMemoryFeedbacks: InMemoryEventFeedback[] = [];
+export const inMemoryEventLogs: InMemoryEventLog[] = isDemoModeEnabled()
+  ? [
+      {
+        id_log: 1,
+        id_evento: 1,
+        autor_id: 3,
+        autor_nome: 'Saulo Bezerra',
+        acao: 'Evento Criado',
+        detalhes: 'Publicação inicial com 2 subatividades no cronograma oficial.',
+        created_at: '2024-03-01T10:00:00Z',
+      },
+      {
+        id_log: 2,
+        id_evento: 1,
+        autor_id: 3,
+        autor_nome: 'Saulo Bezerra',
+        acao: 'Frequência Registrada',
+        detalhes: 'Presença (P) registrada para Luiz Thomas Marte Moreira na Palestra Magna.',
+        created_at: '2024-05-16T10:00:00Z',
+      },
+    ]
+  : [];
 
 const globalWithPool = globalThis as typeof globalThis & {
   __iventusPgPool?: Pool | null;
@@ -982,6 +1091,10 @@ export async function initPostgresSchema(): Promise<void> {
       local VARCHAR(150) NOT NULL,
       modalidade VARCHAR(20) NOT NULL DEFAULT 'Presencial',
       status VARCHAR(20) NOT NULL DEFAULT 'RASCUNHO',
+      status_alterado_em TIMESTAMP WITH TIME ZONE,
+      co_organizadores_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+      emite_certificado BOOLEAN NOT NULL DEFAULT TRUE,
+      percentual_minimo_presenca INT NOT NULL DEFAULT 75,
       categoria VARCHAR(40),
       tipo_evento VARCHAR(80),
       carga_horaria INT NOT NULL DEFAULT 20,
@@ -991,6 +1104,10 @@ export async function initPostgresSchema(): Promise<void> {
       created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
 
+    ALTER TABLE evento ADD COLUMN IF NOT EXISTS status_alterado_em TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE evento ADD COLUMN IF NOT EXISTS co_organizadores_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE evento ADD COLUMN IF NOT EXISTS emite_certificado BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE evento ADD COLUMN IF NOT EXISTS percentual_minimo_presenca INT NOT NULL DEFAULT 75;
     ALTER TABLE evento ADD COLUMN IF NOT EXISTS categoria VARCHAR(40);
     ALTER TABLE evento ADD COLUMN IF NOT EXISTS tipo_evento VARCHAR(80);
     ALTER TABLE evento ADD COLUMN IF NOT EXISTS carga_horaria INT NOT NULL DEFAULT 20;
@@ -1000,12 +1117,19 @@ export async function initPostgresSchema(): Promise<void> {
     ALTER TABLE evento ALTER COLUMN banner_url TYPE TEXT;
     ALTER TABLE evento ALTER COLUMN local TYPE VARCHAR(150);
 
+    UPDATE evento
+    SET status_alterado_em = CURRENT_TIMESTAMP
+    WHERE status IN ('ENCERRADO', 'CANCELADO') AND status_alterado_em IS NULL;
+
     CREATE TABLE IF NOT EXISTS atividade (
       id_atividade SERIAL PRIMARY KEY,
       id_evento INT NOT NULL REFERENCES evento(id_evento) ON DELETE CASCADE ON UPDATE CASCADE,
       titulo VARCHAR(150) NOT NULL,
       descricao TEXT,
       tipo VARCHAR(50) NOT NULL DEFAULT 'Palestra',
+      dia VARCHAR(80),
+      horario VARCHAR(80),
+      conta_percentual BOOLEAN NOT NULL DEFAULT TRUE,
       data_hora_inicio TIMESTAMP WITH TIME ZONE NOT NULL,
       data_hora_fim TIMESTAMP WITH TIME ZONE NOT NULL,
       local VARCHAR(150) NOT NULL,
@@ -1013,6 +1137,10 @@ export async function initPostgresSchema(): Promise<void> {
       carga_horaria INT NOT NULL DEFAULT 20,
       created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
+
+    ALTER TABLE atividade ADD COLUMN IF NOT EXISTS dia VARCHAR(80);
+    ALTER TABLE atividade ADD COLUMN IF NOT EXISTS horario VARCHAR(80);
+    ALTER TABLE atividade ADD COLUMN IF NOT EXISTS conta_percentual BOOLEAN NOT NULL DEFAULT TRUE;
 
     CREATE TABLE IF NOT EXISTS inscricao (
       id_inscricao SERIAL PRIMARY KEY,
@@ -1025,10 +1153,36 @@ export async function initPostgresSchema(): Promise<void> {
 
     CREATE TABLE IF NOT EXISTS frequencia (
       id_frequencia SERIAL PRIMARY KEY,
-      id_inscricao INT NOT NULL UNIQUE REFERENCES inscricao(id_inscricao) ON DELETE CASCADE ON UPDATE CASCADE,
+      id_inscricao INT NOT NULL REFERENCES inscricao(id_inscricao) ON DELETE CASCADE ON UPDATE CASCADE,
+      id_atividade INT REFERENCES atividade(id_atividade) ON DELETE CASCADE ON UPDATE CASCADE,
       presente BOOLEAN NOT NULL DEFAULT FALSE,
+      status_presenca VARCHAR(1) NOT NULL DEFAULT 'P',
       data_registro TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
+
+    ALTER TABLE frequencia ADD COLUMN IF NOT EXISTS id_atividade INT REFERENCES atividade(id_atividade) ON DELETE CASCADE;
+    ALTER TABLE frequencia ADD COLUMN IF NOT EXISTS status_presenca VARCHAR(1) NOT NULL DEFAULT 'P';
+
+    DO $$
+    BEGIN
+      ALTER TABLE frequencia DROP CONSTRAINT IF EXISTS frequencia_id_inscricao_key;
+    EXCEPTION WHEN others THEN
+      NULL;
+    END $$;
+
+    UPDATE frequencia f
+    SET id_atividade = COALESCE(
+      f.id_atividade,
+      (SELECT i.id_atividade FROM inscricao i WHERE i.id_inscricao = f.id_inscricao LIMIT 1)
+    ),
+    status_presenca = CASE
+      WHEN f.status_presenca IN ('P', 'F', 'J') THEN f.status_presenca
+      WHEN f.presente THEN 'P'
+      ELSE 'F'
+    END;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS uk_frequencia_inscricao_atividade
+      ON frequencia (id_inscricao, COALESCE(id_atividade, 0));
 
     CREATE TABLE IF NOT EXISTS certificado (
       id_certificado SERIAL PRIMARY KEY,
@@ -1088,6 +1242,16 @@ export async function initPostgresSchema(): Promise<void> {
       CONSTRAINT uk_feedback_usuario_evento UNIQUE (id_usuario, id_evento)
     );
 
+    CREATE TABLE IF NOT EXISTS evento_log (
+      id_log SERIAL PRIMARY KEY,
+      id_evento INT NOT NULL REFERENCES evento(id_evento) ON DELETE CASCADE,
+      autor_id INT REFERENCES usuario(id_usuario) ON DELETE SET NULL,
+      autor_nome VARCHAR(120) NOT NULL,
+      acao VARCHAR(80) NOT NULL,
+      detalhes TEXT,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE INDEX IF NOT EXISTS idx_evento_organizador ON evento(id_organizador);
     CREATE INDEX IF NOT EXISTS idx_atividade_evento ON atividade(id_evento);
     CREATE INDEX IF NOT EXISTS idx_inscricao_atividade ON inscricao(id_atividade);
@@ -1095,6 +1259,7 @@ export async function initPostgresSchema(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_frequencia_inscricao ON frequencia(id_inscricao);
     CREATE INDEX IF NOT EXISTS idx_feedback_usuario ON feedback_evento(id_usuario);
     CREATE INDEX IF NOT EXISTS idx_feedback_evento ON feedback_evento(id_evento);
+    CREATE INDEX IF NOT EXISTS idx_evento_log_evento ON evento_log(id_evento);
   `;
 
   try {

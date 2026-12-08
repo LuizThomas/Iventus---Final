@@ -1,14 +1,14 @@
 import React from 'react';
 
-interface JarvisLogoMarkProps {
+interface EduLogoMarkProps {
   className?: string;
 }
 
 /**
- * Custom institutional emblem fusing the Instituto Federal geometric grid
- * with subtle AI neural circuit traces and glowing nodes.
+ * Custom institutional emblem fusing the IFCE Iventus crimson + green "iV"
+ * brand mark with subtle AI neural circuit traces.
  */
-export const JarvisLogoMark: React.FC<JarvisLogoMarkProps> = ({
+export const EduLogoMark: React.FC<EduLogoMarkProps> = ({
   className = 'w-7 h-7',
 }) => {
   return (
@@ -20,11 +20,11 @@ export const JarvisLogoMark: React.FC<JarvisLogoMarkProps> = ({
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="jarvisGreenGrad" x1="8" y1="10" x2="36" y2="40" gradientUnits="userSpaceOnUse">
+        <linearGradient id="eduGreenGrad" x1="8" y1="12" x2="38" y2="40" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#34d399" />
-          <stop offset="100%" stopColor="#16a34a" />
+          <stop offset="100%" stopColor="#2f9e41" />
         </linearGradient>
-        <linearGradient id="jarvisCircuitGrad" x1="22" y1="6" x2="44" y2="38" gradientUnits="userSpaceOnUse">
+        <linearGradient id="eduCircuitGrad" x1="22" y1="6" x2="44" y2="38" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#38bdf8" />
           <stop offset="100%" stopColor="#34d399" />
         </linearGradient>
@@ -33,68 +33,53 @@ export const JarvisLogoMark: React.FC<JarvisLogoMarkProps> = ({
       {/* Subtle corner AI HUD brackets */}
       <path
         d="M5 12V7.5C5 6.12 6.12 5 7.5 5H12"
-        stroke="url(#jarvisCircuitGrad)"
+        stroke="url(#eduCircuitGrad)"
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeOpacity="0.65"
       />
       <path
         d="M43 36V40.5C43 41.88 41.88 43 40.5 43H36"
-        stroke="url(#jarvisCircuitGrad)"
+        stroke="url(#eduCircuitGrad)"
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeOpacity="0.65"
       />
 
-      {/* AI circuit traces radiating from the institutional grid */}
+      {/* AI neural circuit traces */}
       <path
-        d="M27.5 13H35.5L39.5 9"
-        stroke="url(#jarvisCircuitGrad)"
-        strokeWidth="1.75"
+        d="M32 13H37.5L41 9.5"
+        stroke="url(#eduCircuitGrad)"
+        strokeWidth="1.65"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="40.5" cy="8" r="2" fill="#38bdf8" />
+      <circle cx="42" cy="8.5" r="1.9" fill="#38bdf8" />
 
       <path
-        d="M27.5 23.5H37L41 27.5"
-        stroke="url(#jarvisCircuitGrad)"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="42" cy="28.5" r="2" fill="#34d399" />
-
-      <path
-        d="M13 36.5V40.5L9.5 43"
-        stroke="url(#jarvisCircuitGrad)"
+        d="M12.5 39.5V42L9.5 44"
+        stroke="url(#eduCircuitGrad)"
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeOpacity="0.8"
+        strokeOpacity="0.75"
       />
 
-      {/* Top-left red IF institutional node */}
-      <circle cx="13" cy="12.5" r="3.6" fill="#ef4444" />
-      <circle cx="12" cy="11.5" r="1.1" fill="#fecaca" fillOpacity="0.8" />
+      {/* Top-left crimson circle matching official IFCE Iventus brand logo */}
+      <circle cx="13" cy="11.5" r="3.8" fill="#e11d48" />
 
-      {/* Institutional IF 3x3 mosaic blocks adapted into a compact AI core */}
-      {/* Row 1 */}
-      <rect x="18.2" y="9.2" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" />
-      <rect x="26" y="9.2" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" fillOpacity="0.9" />
+      {/* 3 green rounded squares forming the "i" stem */}
+      <rect x="9.6" y="17.2" width="6.8" height="6.8" rx="1.3" fill="url(#eduGreenGrad)" />
+      <rect x="9.6" y="25.4" width="6.8" height="6.8" rx="1.3" fill="url(#eduGreenGrad)" />
+      <rect x="9.6" y="33.6" width="6.8" height="6.8" rx="1.3" fill="url(#eduGreenGrad)" />
 
-      {/* Row 2 */}
-      <rect x="9.8" y="17.6" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" />
-      <rect x="18.2" y="17.6" width="6.4" height="6.4" rx="1.6" fill="#34d399" />
-
-      {/* Row 3 */}
-      <rect x="9.8" y="25.6" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" />
-      <rect x="18.2" y="25.6" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" />
-      <rect x="26" y="25.6" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" fillOpacity="0.92" />
-
-      {/* Bottom stem */}
-      <rect x="9.8" y="33.6" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" />
-      <rect x="18.2" y="33.6" width="6.4" height="6.4" rx="1.6" fill="url(#jarvisGreenGrad)" />
+      {/* Split-serif stylized green "V" */}
+      <path
+        d="M19.5 20.5H28.8V25.2H26.4L29.6 33.4L32.8 25.2H30.4V20.5H39.7V25.2H37.8L32.4 40.4H26.8L21.4 25.2H19.5V20.5Z"
+        fill="url(#eduGreenGrad)"
+      />
     </svg>
   );
 };
+
+export const JarvisLogoMark = EduLogoMark;

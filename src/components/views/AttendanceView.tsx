@@ -1,22 +1,40 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search,
   Award,
   Download,
   Check,
-  X,
   Calendar,
   MapPin,
   Users,
-  CheckCircle2,
-  XCircle,
-  Clock,
   AlertCircle,
   Loader2,
   ShieldAlert,
+  History,
+  X,
+  Clock,
+  CheckCircle2,
+  Ban,
 } from 'lucide-react';
-import { Inscricao, Evento, Frequencia, Certificado } from '../../types';
+import {
+  Atividade,
+  Certificado,
+  Evento,
+  EventoAuditLog,
+  Frequencia,
+  Inscricao,
+  PerfilUsuario,
+  StatusPresenca,
+} from '../../types';
 import { gerarCertificadoPDF, gerarCertificadosLotePDF } from '../../utils/pdfGenerator';
+import { getEventTheme } from '../../utils/eventThemes';
+import {
+  canUserManageEvento,
+  computeParticipantAttendancePercentage,
+  getInscriptionSessionStatus,
+  getRetentionCountdownLabel,
+} from '../../utils/eventHelpers';
 import confetti from 'canvas-confetti';
 
 export interface EventAttendancePayload {
@@ -28,11 +46,19 @@ export interface EventAttendancePayload {
 
 interface AttendanceViewProps {
   eventos: Evento[];
+  atividades?: Atividade[];
   certificados?: Certificado[];
+  logs?: EventoAuditLog[];
   currentUserId: number;
+  userRole?: PerfilUsuario;
   initialEventId?: number | null;
   onFetchEventInscriptions: (eventoId: number) => Promise<EventAttendancePayload>;
-  onSetPresenca: (id_inscricao: number, presente: boolean) => Promise<Frequencia>;
+  onFetchEventLogs?: (eventoId: number) => Promise<EventoAuditLog[]>;
+  onSetPresenca: (
+    id_inscricao: number,
+    status_presenca: StatusPresenca,
+    id_atividade?: number
+  ) => Promise<Frequencia>;
   onEmitirCertificado: (
     alunoNome: string,
     matricula: string,
@@ -41,38 +67,49 @@ interface AttendanceViewProps {
   ) => Promise<Certificado>;
 }
 
+const LOG_ACTION_LABELS: Record<string, string> = {
+  EVENTO_CRIADO: 'Evento criado',
+  EVENTO_ATUALIZADO: 'Evento atualizado',
+  CO_ORGANIZADORES_ATUALIZADOS: 'Co-organizadores atualizados',
+  STATUS_ALTERADO: 'Status alterado',
+  PRESENCA_REGISTRADA: 'Presença registrada',
+  CERTIFICADO_EMITIDO: 'Certificado emitido',
+};
+
 export const AttendanceView: React.FC<AttendanceViewProps> = ({
   eventos,
+  atividades = [],
   certificados = [],
+  logs = [],
   currentUserId,
+  userRole = 'PROFESSOR',
   initialEventId,
   onFetchEventInscriptions,
+  onFetchEventLogs,
   onSetPresenca,
   onEmitirCertificado,
 }) => {
-  // Prioritize events organized by the logged-in professor first
+  // Prioritize events organized or co-organized by the logged-in user first
   const sortedEventos = useMemo(() => {
-    const owned = eventos.filter((e) => e.id_organizador === currentUserId);
-    const others = eventos.filter((e) => e.id_organizador !== currentUserId);
-    return [...owned, ...others];
-  }, [eventos, currentUserId]);
+    const mine = eventos.filter((e) => canUserManageEvento(currentUserId, userRole, e));
+    const others = eventos.filter((e) => !canUserManageEvento(currentUserId, userRole, e));
+    return [...mine, ...others];
+  }, [eventos, currentUserId, userRole]);
 
   const [selectedEventId, setSelectedEventId] = useState<number | null>(() => {
     if (initialEventId && eventos.some((e) => e.id_evento === initialEventId)) {
       return initialEventId;
     }
-    const firstOwned = eventos.find((e) => e.id_organizador === currentUserId);
-    return firstOwned?.id_evento || eventos[0]?.id_evento || null;
+    const firstManaged = eventos.find((e) => canUserManageEvento(currentUserId, userRole, e));
+    return firstManaged?.id_evento || eventos[0]?.id_evento || null;
   });
 
-  // Sync external deep-links (e.g. clicking "Gerenciar Presença" from Dashboard or My Events)
   useEffect(() => {
     if (initialEventId && eventos.some((e) => e.id_evento === initialEventId)) {
       setSelectedEventId(initialEventId);
     }
   }, [initialEventId, eventos]);
 
-  // Ensure selectedEventId stays valid when events list updates
   useEffect(() => {
     if (sortedEventos.length === 0) {
       setSelectedEventId(null);
@@ -84,48 +121,40 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   }, [sortedEventos, selectedEventId]);
 
   const [eventInscriptions, setEventInscriptions] = useState<Inscricao[]>([]);
-  const [attendanceMap, setAttendanceMap] = useState<Record<number, boolean | null>>({});
+  const [eventFrequencias, setEventFrequencias] = useState<Frequencia[]>([]);
   const [canManageAttendance, setCanManageAttendance] = useState<boolean>(true);
   const [selectedEventDetail, setSelectedEventDetail] = useState<Evento | null>(null);
   const [isLoadingRoster, setIsLoadingRoster] = useState<boolean>(false);
   const [rosterError, setRosterError] = useState<string | null>(null);
 
+  const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [attendanceFilter, setAttendanceFilter] = useState<
-    'TODOS' | 'PRESENTES' | 'AUSENTES' | 'PENDENTES'
-  >('TODOS');
-  const [savingId, setSavingId] = useState<number | null>(null);
+  const [participantFilter, setParticipantFilter] = useState<'TODOS' | 'ELEGIVEIS' | 'PENDENTES'>('TODOS');
+  const [savingKey, setSavingKey] = useState<string | null>(null);
   const [issuingId, setIssuingId] = useState<number | null>(null);
-  const [issuedCertsByInscricao, setIssuedCertsByInscricao] = useState<Record<number, Certificado>>(
-    {}
-  );
+  const [issuedCertsByInscricao, setIssuedCertsByInscricao] = useState<Record<number, Certificado>>({});
   const [isBatchIssuing, setIsBatchIssuing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
 
+  const [isLogsOpen, setIsLogsOpen] = useState(false);
+  const [modalLogs, setModalLogs] = useState<EventoAuditLog[]>([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+
   const loadRoster = useCallback(
     async (eventoId: number) => {
       setIsLoadingRoster(true);
       setRosterError(null);
-      setEventInscriptions([]); // Clear previous event roster so lists never mix
-      setAttendanceMap({});
+      setEventInscriptions([]);
+      setEventFrequencias([]);
 
       try {
         const payload = await onFetchEventInscriptions(eventoId);
         setSelectedEventDetail(payload.evento);
         setCanManageAttendance(payload.canManageAttendance);
         setEventInscriptions(payload.inscriptions);
-
-        const nextMap: Record<number, boolean | null> = {};
-        for (const insc of payload.inscriptions) {
-          nextMap[insc.id_inscricao] =
-            insc.presente === true ? true : insc.presente === false ? false : null;
-        }
-        for (const freq of payload.frequencias || []) {
-          nextMap[freq.id_inscricao] = Boolean(freq.presente);
-        }
-        setAttendanceMap(nextMap);
+        setEventFrequencias(payload.frequencias || []);
       } catch (err: any) {
         setRosterError(err?.message || 'Não foi possível carregar os inscritos deste evento.');
       } finally {
@@ -141,75 +170,219 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     }
   }, [selectedEventId, loadRoster]);
 
+  useEffect(() => {
+    if (!isLogsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsLogsOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isLogsOpen]);
+
   const activeEvento =
     selectedEventDetail || sortedEventos.find((e) => e.id_evento === selectedEventId) || null;
 
-  const getAttendanceState = (inscricaoId: number): boolean | null => {
-    return attendanceMap[inscricaoId] ?? null;
-  };
+  const eventSessions = useMemo<Atividade[]>(() => {
+    if (!activeEvento) return [];
+    const list = atividades.filter((a) => a.id_evento === activeEvento.id_evento);
+    if (list.length > 0) return list;
+    return [
+      {
+        id_atividade: activeEvento.id_evento * 1000,
+        id_evento: activeEvento.id_evento,
+        titulo: activeEvento.titulo,
+        dia: activeEvento.data_formatada || activeEvento.data_inicio,
+        horario: activeEvento.horario_formatado || '08:00 - 18:00',
+        tipo: String(activeEvento.tipo_evento || 'Sessão Única'),
+        conta_percentual: true,
+        data_hora_inicio: activeEvento.data_inicio,
+        data_hora_fim: activeEvento.data_fim,
+        local: activeEvento.local,
+        limite_vagas: activeEvento.limite_vagas || 100,
+        created_at: activeEvento.created_at,
+      },
+    ];
+  }, [atividades, activeEvento]);
 
-  const totalCount = eventInscriptions.length;
-  const presentCount = eventInscriptions.filter(
-    (i) => getAttendanceState(i.id_inscricao) === true
-  ).length;
-  const absentCount = eventInscriptions.filter(
-    (i) => getAttendanceState(i.id_inscricao) === false
-  ).length;
-  const pendingCount = totalCount - presentCount - absentCount;
+  useEffect(() => {
+    if (eventSessions.length === 0) {
+      setSelectedSessionId(null);
+      return;
+    }
+    if (!selectedSessionId || !eventSessions.some((s) => s.id_atividade === selectedSessionId)) {
+      setSelectedSessionId(eventSessions[0].id_atividade);
+    }
+  }, [eventSessions, selectedSessionId]);
 
-  const filteredInscritos = eventInscriptions.filter((i) => {
-    const state = getAttendanceState(i.id_inscricao);
-    if (attendanceFilter === 'PRESENTES' && state !== true) return false;
-    if (attendanceFilter === 'AUSENTES' && state !== false) return false;
-    if (attendanceFilter === 'PENDENTES' && state !== null) return false;
+  const selectedSession =
+    eventSessions.find((s) => s.id_atividade === selectedSessionId) || eventSessions[0] || null;
 
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      return (
-        (i.usuario_nome || '').toLowerCase().includes(q) ||
-        (i.usuario_email || '').toLowerCase().includes(q) ||
-        (i.usuario_matricula || '').toLowerCase().includes(q)
+  const minPercentRequired = activeEvento?.percentual_minimo_presenca ?? 75;
+  const emitsCertificates = activeEvento ? activeEvento.emite_certificado !== false : true;
+
+  const participantStatsByInscricao = useMemo(() => {
+    const map = new Map<
+      number,
+      { percentual: number; countableTotal: number; attendedCount: number; justifiedCount: number }
+    >();
+    for (const insc of eventInscriptions) {
+      map.set(
+        insc.id_inscricao,
+        computeParticipantAttendancePercentage(insc, eventSessions, eventFrequencias)
       );
     }
-    return true;
-  });
+    return map;
+  }, [eventInscriptions, eventSessions, eventFrequencias]);
 
-  const handleMarkAttendance = async (inscricao: Inscricao, presente: boolean) => {
-    if (!canManageAttendance || savingId === inscricao.id_inscricao) return;
-    setSavingId(inscricao.id_inscricao);
+  // Aggregate counts across all sessions for the top summary bar
+  const aggregateStats = useMemo(() => {
+    let totalP = 0;
+    let totalJ = 0;
+    let totalF = 0;
+    let totalSlots = 0;
+
+    for (const session of eventSessions) {
+      for (const insc of eventInscriptions) {
+        totalSlots += 1;
+        const st = getInscriptionSessionStatus(insc, eventFrequencias, session.id_atividade);
+        if (st === 'P') totalP += 1;
+        else if (st === 'J') totalJ += 1;
+        else if (st === 'F') totalF += 1;
+      }
+    }
+
+    const totalMarked = totalP + totalJ + totalF;
+    const denominator = Math.max(1, totalSlots);
+    return {
+      totalP,
+      totalJ,
+      totalF,
+      totalSlots,
+      totalMarked,
+      pctP: Math.round((totalP / denominator) * 100),
+      pctJ: Math.round((totalJ / denominator) * 100),
+      pctF: Math.round((totalF / denominator) * 100),
+    };
+  }, [eventSessions, eventInscriptions, eventFrequencias]);
+
+  const getSessionCounts = useCallback(
+    (sessionId: number) => {
+      let p = 0;
+      let j = 0;
+      let f = 0;
+      let pending = 0;
+      for (const insc of eventInscriptions) {
+        const st = getInscriptionSessionStatus(insc, eventFrequencias, sessionId);
+        if (st === 'P') p += 1;
+        else if (st === 'J') j += 1;
+        else if (st === 'F') f += 1;
+        else pending += 1;
+      }
+      return { p, j, f, pending };
+    },
+    [eventInscriptions, eventFrequencias]
+  );
+
+  const selectedSessionCounts = useMemo(() => {
+    if (!selectedSession) return { p: 0, j: 0, f: 0, pending: 0 };
+    return getSessionCounts(selectedSession.id_atividade);
+  }, [selectedSession, getSessionCounts]);
+
+  const eligibleInscriptions = useMemo(() => {
+    if (!emitsCertificates) return [];
+    return eventInscriptions.filter((insc) => {
+      const stats = participantStatsByInscricao.get(insc.id_inscricao);
+      return (stats?.percentual ?? 0) >= minPercentRequired;
+    });
+  }, [eventInscriptions, participantStatsByInscricao, emitsCertificates, minPercentRequired]);
+
+  const filteredInscritos = useMemo(() => {
+    return eventInscriptions.filter((insc) => {
+      if (participantFilter === 'ELEGIVEIS') {
+        const stats = participantStatsByInscricao.get(insc.id_inscricao);
+        if ((stats?.percentual ?? 0) < minPercentRequired) return false;
+      } else if (participantFilter === 'PENDENTES' && selectedSession) {
+        const st = getInscriptionSessionStatus(insc, eventFrequencias, selectedSession.id_atividade);
+        if (st !== null) return false;
+      }
+
+      if (searchTerm.trim()) {
+        const q = searchTerm.toLowerCase();
+        return (
+          (insc.usuario_nome || '').toLowerCase().includes(q) ||
+          (insc.usuario_email || '').toLowerCase().includes(q) ||
+          (insc.usuario_matricula || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [
+    eventInscriptions,
+    participantFilter,
+    participantStatsByInscricao,
+    minPercentRequired,
+    selectedSession,
+    eventFrequencias,
+    searchTerm,
+  ]);
+
+  const handleMarkSessionStatus = async (
+    inscricao: Inscricao,
+    status: StatusPresenca,
+    sessionId: number
+  ) => {
+    const key = `${inscricao.id_inscricao}-${sessionId}`;
+    if (!canManageAttendance || savingKey === key) return;
+    setSavingKey(key);
     setFeedback(null);
 
     try {
-      const saved = await onSetPresenca(inscricao.id_inscricao, presente);
-      setAttendanceMap((prev) => ({
-        ...prev,
-        [inscricao.id_inscricao]: Boolean(saved.presente),
-      }));
+      const saved = await onSetPresenca(inscricao.id_inscricao, status, sessionId);
+      setEventFrequencias((prev) => {
+        const idx = prev.findIndex(
+          (f) =>
+            f.id_inscricao === inscricao.id_inscricao &&
+            (f.id_atividade ?? inscricao.id_atividade) === sessionId
+        );
+        const normalized: Frequencia = {
+          ...saved,
+          id_atividade: saved.id_atividade ?? sessionId,
+          status_presenca: saved.status_presenca || status,
+        };
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = normalized;
+          return copy;
+        }
+        return [...prev, normalized];
+      });
+
       setEventInscriptions((prev) =>
         prev.map((item) =>
           item.id_inscricao === inscricao.id_inscricao
             ? {
                 ...item,
-                presente: Boolean(saved.presente),
+                presente: status !== 'F',
+                status_presenca: status,
                 frequencia_registrada_em: saved.data_registro,
               }
             : item
         )
       );
+
+      const statusText = status === 'P' ? 'Presente (P)' : status === 'J' ? 'Justificada (J)' : 'Falta (F)';
       setFeedback({
         type: 'success',
-        message: `${inscricao.usuario_nome || 'Participante'} marcado como ${
-          presente ? 'Presente' : 'Ausente'
-        } em "${activeEvento?.titulo}".`,
+        message: `${inscricao.usuario_nome || 'Participante'} marcado como ${statusText}.`,
       });
-      setTimeout(() => setFeedback(null), 3200);
+      setTimeout(() => setFeedback(null), 2600);
     } catch (err: any) {
       setFeedback({
         type: 'error',
         message: err?.message || 'Erro ao salvar frequência no servidor.',
       });
     } finally {
-      setSavingId(null);
+      setSavingKey(null);
     }
   };
 
@@ -238,7 +411,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   };
 
   const handleEmitirParaAluno = async (inscricao: Inscricao) => {
-    if (!canManageAttendance || !activeEvento || issuingId === inscricao.id_inscricao) return;
+    if (!canManageAttendance || !activeEvento || !emitsCertificates || issuingId === inscricao.id_inscricao) {
+      return;
+    }
     const nome = inscricao.usuario_nome || 'Participante IFCE';
     const matricula = inscricao.usuario_matricula || 'N/A';
 
@@ -255,10 +430,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       gerarCertificadoPDF(cert);
       setFeedback({
         type: 'success',
-        message: `Certificado emitido e PDF gerado para ${nome} (${cert.codigo_validacao}).`,
+        message: `Certificado emitido para ${nome} (${cert.codigo_validacao}).`,
       });
       confetti({ particleCount: 40, spread: 50 });
-      setTimeout(() => setFeedback(null), 4000);
+      setTimeout(() => setFeedback(null), 3800);
     } catch (err: any) {
       setFeedback({
         type: 'error',
@@ -281,14 +456,11 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   };
 
   const handleBatchEmitirCertificados = async () => {
-    if (!canManageAttendance || !activeEvento || isBatchIssuing) return;
-    const eligible = eventInscriptions.filter(
-      (i) => getAttendanceState(i.id_inscricao) === true
-    );
-    if (eligible.length === 0) {
+    if (!canManageAttendance || !activeEvento || !emitsCertificates || isBatchIssuing) return;
+    if (eligibleInscriptions.length === 0) {
       setFeedback({
         type: 'error',
-        message: 'Nenhum participante com presença confirmada neste evento.',
+        message: `Nenhum participante atingiu o mínimo de ${minPercentRequired}% de frequência.`,
       });
       return;
     }
@@ -297,7 +469,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     setFeedback(null);
     try {
       const issuedCerts: Certificado[] = [];
-      for (const item of eligible) {
+      for (const item of eligibleInscriptions) {
         const cert = await onEmitirCertificado(
           item.usuario_nome || 'Participante',
           item.usuario_matricula || 'N/A',
@@ -312,7 +484,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       }
       setFeedback({
         type: 'success',
-        message: `${issuedCerts.length} certificado(s) emitido(s) e PDF em lote gerado para "${activeEvento.titulo}"!`,
+        message: `${issuedCerts.length} certificado(s) emitido(s) em lote para "${activeEvento.titulo}".`,
       });
       confetti({ particleCount: 70, spread: 80 });
       setTimeout(() => setFeedback(null), 4500);
@@ -326,84 +498,169 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     }
   };
 
-  const renderStatusLabel = (state: boolean | null) => {
-    if (state === true) {
-      return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Presente</span>
-        </span>
-      );
+  const handleOpenLogsModal = async () => {
+    if (!activeEvento) return;
+    setIsLogsOpen(true);
+    const localFallback = logs.filter((l) => l.id_evento === activeEvento.id_evento);
+    setModalLogs(localFallback);
+    if (onFetchEventLogs) {
+      setIsLoadingLogs(true);
+      try {
+        const fetched = await onFetchEventLogs(activeEvento.id_evento);
+        setModalLogs(fetched);
+      } catch {
+        // Keep local fallback
+      } finally {
+        setIsLoadingLogs(false);
+      }
     }
-    if (state === false) {
-      return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600 dark:text-red-400">
-          <XCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>Ausente</span>
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-        <Clock className="w-3.5 h-3.5 shrink-0" />
-        <span>Não registrado</span>
-      </span>
-    );
   };
 
+  const theme = activeEvento ? getEventTheme(activeEvento) : null;
+  const EventIcon = theme?.icon || Calendar;
+  const retentionLabel = activeEvento ? getRetentionCountdownLabel(activeEvento) : null;
+
   return (
-    <div className="space-y-5 sm:space-y-6 iv-fade-up">
-      {/* Header + Event Selector */}
-      <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
-              Inscritos e Controle de Frequência
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Selecione um evento para visualizar exclusivamente seus inscritos, registrar presença e emitir certificados.
-            </p>
+    <div className="space-y-4 sm:space-y-5 iv-fade-up">
+      {/* Top Event Header + Search + Actions */}
+      <div className="bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          {/* Left Event Identity (Matching Reference Screenshot) */}
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div
+              className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
+                theme?.iconBoxClass ||
+                'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+              }`}
+            >
+              <EventIcon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50 tracking-tight leading-snug">
+                {activeEvento ? activeEvento.titulo : 'Controle de Frequência'}
+              </h1>
+              {activeEvento ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>
+                    Eixo {activeEvento.categoria || 'Acadêmico'} ·{' '}
+                    {activeEvento.organizador_nome || 'Coordenação IFCE'}
+                  </span>
+                  {activeEvento.co_organizadores_nomes &&
+                    activeEvento.co_organizadores_nomes.length > 0 && (
+                      <span>
+                        · +{activeEvento.co_organizadores_nomes.length} co-org.
+                      </span>
+                    )}
+                  <span>·</span>
+                  <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                    {emitsCertificates
+                      ? `Certificado ≥ ${minPercentRequired}%`
+                      : 'Sem emissão de certificado'}
+                  </span>
+                  {retentionLabel && (
+                    <>
+                      <span>·</span>
+                      <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400 font-semibold">
+                        {retentionLabel}
+                      </span>
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Nenhum evento disponível no momento.
+                </p>
+              )}
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleBatchEmitirCertificados}
-            disabled={!canManageAttendance || presentCount === 0 || isBatchIssuing}
-            className="w-full lg:w-auto justify-center px-4 py-2.5 bg-gradient-to-r from-slate-900 to-slate-800 dark:from-[#16a34a] dark:to-emerald-600 hover:from-slate-800 hover:to-slate-700 dark:hover:from-[#15803d] dark:hover:to-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-2 cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-600/20 active:scale-[0.98] min-h-[42px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 whitespace-nowrap"
-          >
-            {isBatchIssuing ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4" />
+          {/* Right Controls: Event Selector + Search Bar + Logs + Batch Certificate */}
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0">
+            <div className="relative w-full sm:w-56">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar aluno ou matrícula..."
+                aria-label="Buscar participante por nome, matrícula ou e-mail"
+                className="w-full pl-9 pr-3 py-2 bg-slate-50/90 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 rounded-xl border border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all min-h-[40px]"
+              />
+            </div>
+
+            {activeEvento && (
+              <button
+                type="button"
+                onClick={handleOpenLogsModal}
+                className="px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/90 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] whitespace-nowrap"
+              >
+                <History className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Logs</span>
+              </button>
             )}
-            <span>Emitir Certificados em Lote (<span className="font-mono tabular-nums">{presentCount}</span>)</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={handleBatchEmitirCertificados}
+              disabled={
+                !canManageAttendance ||
+                !emitsCertificates ||
+                eligibleInscriptions.length === 0 ||
+                isBatchIssuing
+              }
+              className="px-4 py-2 bg-gradient-to-r from-[#16a34a] to-emerald-600 hover:from-[#15803d] hover:to-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-600/20 active:scale-[0.98] min-h-[40px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 whitespace-nowrap"
+            >
+              {isBatchIssuing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : emitsCertificates ? (
+                <Download className="w-3.5 h-3.5" />
+              ) : (
+                <Ban className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {emitsCertificates ? (
+                  <>
+                    Emitir em Lote (
+                    <span className="font-mono tabular-nums">{eligibleInscriptions.length}</span>)
+                  </>
+                ) : (
+                  'Sem certificado'
+                )}
+              </span>
+            </button>
+          </div>
         </div>
 
-        {/* Event Selector Bar */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end pt-3 border-t border-slate-100 dark:border-white/10">
+        {/* Event Selector + Venue Bar */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center pt-3 border-t border-slate-100 dark:border-white/10">
           <div className="lg:col-span-6">
-            <label
-              htmlFor="attendance-event-select"
-              className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
-            >
-              Selecionar Evento
-            </label>
             <select
-              id="attendance-event-select"
+              aria-label="Selecionar evento para controle de frequência"
               value={selectedEventId ? String(selectedEventId) : ''}
               onChange={(e) => {
                 const nextId = Number(e.target.value);
-                if (nextId) setSelectedEventId(nextId);
+                if (nextId) {
+                  setSelectedEventId(nextId);
+                  setSelectedSessionId(null);
+                }
               }}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none transition-all cursor-pointer min-h-[44px]"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-500 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none transition-all cursor-pointer min-h-[42px]"
             >
               {sortedEventos.length === 0 && <option value="">Nenhum evento disponível</option>}
               {sortedEventos.map((ev) => {
-                const isMine = ev.id_organizador === currentUserId;
+                const isCreator = ev.id_organizador === currentUserId;
+                const isCoOrg =
+                  !isCreator &&
+                  Array.isArray(ev.co_organizadores_ids) &&
+                  ev.co_organizadores_ids.includes(currentUserId);
+                const roleTag = isCreator
+                  ? '(Seu evento)'
+                  : isCoOrg
+                  ? '(Co-organizador)'
+                  : '(Outro organizador)';
                 return (
                   <option key={ev.id_evento} value={String(ev.id_evento)}>
-                    {ev.titulo} {isMine ? '(Seu evento)' : '(Outro organizador)'} — {ev.status}
+                    {ev.titulo} {roleTag} — {ev.status}
                   </option>
                 );
               })}
@@ -411,8 +668,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </div>
 
           {activeEvento && (
-            <div className="lg:col-span-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 min-h-[44px]">
-              <span className="inline-flex items-center gap-1.5 font-medium font-mono tabular-nums">
+            <div className="lg:col-span-6 flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 min-h-[42px]">
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums font-medium">
                 <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 {activeEvento.data_formatada || activeEvento.data_inicio}
               </span>
@@ -422,19 +679,63 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 <span className="truncate">{activeEvento.local}</span>
               </span>
               <span className="text-slate-300 dark:text-slate-600">·</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-100">
-                {activeEvento.modalidade}
+              <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-100">
+                {eventInscriptions.length} inscritos
               </span>
             </div>
           )}
         </div>
 
-        {/* Read-only notice when inspecting event owned by another coordinator */}
+        {/* Aggregate P / J / F Bar */}
+        {activeEvento && (
+          <div className="space-y-1.5 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  {aggregateStats.totalP}P Presentes
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400">
+                  <span className="w-2 h-2 rounded-full bg-amber-400" />
+                  {aggregateStats.totalJ}J Justificadas
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-bold text-red-600 dark:text-red-400">
+                  <span className="w-2 h-2 rounded-full bg-red-500" />
+                  {aggregateStats.totalF}F Faltas
+                </span>
+              </div>
+              <span className="text-slate-500 dark:text-slate-400 font-semibold">
+                {eventSessions.length} sessão(ões) · {eligibleInscriptions.length} apto(s) ≥ {minPercentRequired}%
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden flex">
+              {aggregateStats.totalP > 0 && (
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-500"
+                  style={{ width: `${aggregateStats.pctP}%` }}
+                />
+              )}
+              {aggregateStats.totalJ > 0 && (
+                <div
+                  className="h-full bg-amber-400 transition-all duration-500"
+                  style={{ width: `${aggregateStats.pctJ}%` }}
+                />
+              )}
+              {aggregateStats.totalF > 0 && (
+                <div
+                  className="h-full bg-red-500 transition-all duration-500"
+                  style={{ width: `${aggregateStats.pctF}%` }}
+                />
+              )}
+            </div>
+          </div>
+        )}
+
         {activeEvento && !canManageAttendance && (
-          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
             <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <span>
-              Modo somente visualização: apenas o professor organizador deste evento ou um administrador pode alterar presenças e emitir certificados.
+              Modo somente visualização: apenas o organizador criador, co-organizadores autorizados ou administradores podem registrar frequências e emitir certificados.
             </span>
           </div>
         )}
@@ -443,7 +744,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`p-3.5 rounded-xl text-xs font-semibold border flex items-center gap-2 ${
+          className={`p-3 rounded-xl text-xs font-semibold border flex items-center gap-2 ${
             feedback.type === 'success'
               ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
               : 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800'
@@ -458,401 +759,423 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         </div>
       )}
 
-      {/* Summary Strip for Selected Event */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <button
-          type="button"
-          onClick={() => setAttendanceFilter('TODOS')}
-          className={`text-left p-3.5 sm:p-4 rounded-2xl border backdrop-blur-xl iv-zenith-card shadow-lg shadow-slate-900/[0.04] dark:shadow-black/25 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
-            attendanceFilter === 'TODOS'
-              ? 'bg-slate-100/90 dark:bg-slate-800/90 border-slate-400 dark:border-slate-500'
-              : 'bg-white/80 dark:bg-slate-900/75 border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
-          }`}
-        >
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Total Inscritos
-          </span>
-          <p className="text-2xl font-extrabold font-mono text-slate-900 dark:text-slate-50 tabular-nums mt-1">
-            {totalCount}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAttendanceFilter('PRESENTES')}
-          className={`text-left p-3.5 sm:p-4 rounded-2xl border backdrop-blur-xl iv-zenith-card shadow-lg shadow-slate-900/[0.04] dark:shadow-black/25 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
-            attendanceFilter === 'PRESENTES'
-              ? 'bg-emerald-50/90 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-500/60'
-              : 'bg-white/80 dark:bg-slate-900/75 border-slate-200/80 dark:border-white/10 hover:border-emerald-300 dark:hover:border-emerald-500/40'
-          }`}
-        >
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Presentes
-          </span>
-          <p className="text-2xl font-extrabold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
-            {presentCount}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAttendanceFilter('AUSENTES')}
-          className={`text-left p-3.5 sm:p-4 rounded-2xl border backdrop-blur-xl iv-zenith-card shadow-lg shadow-slate-900/[0.04] dark:shadow-black/25 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
-            attendanceFilter === 'AUSENTES'
-              ? 'bg-red-50/90 dark:bg-red-950/60 border-red-300 dark:border-red-600/60'
-              : 'bg-white/80 dark:bg-slate-900/75 border-slate-200/80 dark:border-white/10 hover:border-red-300 dark:hover:border-red-500/40'
-          }`}
-        >
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Ausentes
-          </span>
-          <p className="text-2xl font-extrabold font-mono text-red-600 dark:text-red-400 tabular-nums mt-1">
-            {absentCount}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAttendanceFilter('PENDENTES')}
-          className={`text-left p-3.5 sm:p-4 rounded-2xl border backdrop-blur-xl iv-zenith-card shadow-lg shadow-slate-900/[0.04] dark:shadow-black/25 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
-            attendanceFilter === 'PENDENTES'
-              ? 'bg-amber-50/90 dark:bg-amber-950/60 border-amber-300 dark:border-amber-500/60'
-              : 'bg-white/80 dark:bg-slate-900/75 border-slate-200/80 dark:border-white/10 hover:border-amber-300 dark:hover:border-amber-500/40'
-          }`}
-        >
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Não Registrados
-          </span>
-          <p className="text-2xl font-extrabold font-mono text-amber-700 dark:text-amber-400 tabular-nums mt-1">
-            {pendingCount}
-          </p>
-        </button>
-      </div>
-
-      {/* Roster Panel */}
-      <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative w-full sm:max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por nome, e-mail ou matrícula..."
-              className="w-full pl-9 pr-4 py-2 bg-slate-50/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 rounded-xl border border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all min-h-[40px]"
-            />
+      {/* Main Split Matrix: Sessions (Left) + Selected Session Participants (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+        {/* Left Column: Sessões (N) */}
+        <div className="lg:col-span-4 bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-50">
+              Sessões (<span className="font-mono tabular-nums">{eventSessions.length}</span>)
+            </h2>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              Selecione uma atividade
+            </span>
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-xl overflow-x-auto text-xs font-semibold">
-            {(
-              [
-                { id: 'TODOS', label: 'Todos' },
-                { id: 'PRESENTES', label: 'Presentes' },
-                { id: 'AUSENTES', label: 'Ausentes' },
-                { id: 'PENDENTES', label: 'Pendentes' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setAttendanceFilter(f.id)}
-                className={`px-3 py-1.5 rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap min-h-[32px] ${
-                  attendanceFilter === f.id
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs font-bold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {rosterError && (
-          <div className="p-6 text-center text-xs text-red-600 dark:text-red-400 flex flex-col items-center gap-2">
-            <AlertCircle className="w-6 h-6" />
-            <p>{rosterError}</p>
-          </div>
-        )}
-
-        {/* Loading Skeleton */}
-        {isLoadingRoster && (
-          <div className="p-5 space-y-3">
-            {[1, 2, 3].map((row) => (
-              <div
-                key={row}
-                className="h-14 rounded-xl iv-skeleton border border-slate-200/50 dark:border-slate-800"
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Empty Roster */}
-        {!isLoadingRoster && !rosterError && filteredInscritos.length === 0 && (
-          <div className="p-8 sm:p-12 text-center">
-            <Users className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2.5" />
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              {totalCount === 0
-                ? 'Nenhum participante inscrito neste evento'
-                : 'Nenhum inscrito corresponde ao filtro aplicado'}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {totalCount === 0
-                ? 'Assim que participantes se inscreverem, a lista aparecerá aqui.'
-                : 'Altere a busca ou o filtro de frequência para visualizar outros registros.'}
-            </p>
-          </div>
-        )}
-
-        {/* Mobile Cards (< md) */}
-        {!isLoadingRoster && !rosterError && filteredInscritos.length > 0 && (
-          <div className="md:hidden p-3.5 space-y-3">
-            {filteredInscritos.map((inscricao) => {
-              const state = getAttendanceState(inscricao.id_inscricao);
-              const isSaving = savingId === inscricao.id_inscricao;
+          <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-0.5">
+            {eventSessions.map((session) => {
+              const isSelected = selectedSession?.id_atividade === session.id_atividade;
+              const counts = getSessionCounts(session.id_atividade);
+              const countsPct = session.conta_percentual !== false;
 
               return (
-                <div
-                  key={`m-att-${inscricao.id_inscricao}`}
-                  className="bg-white/80 dark:bg-slate-800/60 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-lg shadow-slate-900/[0.04] dark:shadow-black/25 hover:shadow-xl transition-all duration-300 ease-out p-4 space-y-3"
+                <button
+                  key={session.id_atividade}
+                  type="button"
+                  onClick={() => setSelectedSessionId(session.id_atividade)}
+                  className={`w-full text-left p-3.5 rounded-xl border transition-all duration-200 cursor-pointer space-y-1.5 ${
+                    isSelected
+                      ? 'bg-emerald-500/10 dark:bg-emerald-500/12 border-emerald-500/60 dark:border-emerald-400/60 shadow-sm'
+                      : 'bg-slate-50/75 dark:bg-slate-800/45 border-slate-200/80 dark:border-white/10 hover:border-emerald-400/50 dark:hover:border-emerald-500/40'
+                  }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-bold text-slate-900 dark:text-slate-50 text-sm truncate">
-                        {inscricao.usuario_nome || 'Participante'}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {inscricao.usuario_email || 'E-mail não informado'}
-                      </p>
-                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                        Matrícula: {inscricao.usuario_matricula || 'S/N'} ·{' '}
-                        {new Date(inscricao.data_inscricao).toLocaleDateString('pt-BR')}
-                      </p>
-                    </div>
-                    {renderStatusLabel(state)}
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-amber-700 dark:text-amber-400 truncate">
+                      {session.dia || activeEvento?.data_formatada || 'Cronograma'}
+                      {session.tipo ? ` · ${session.tipo}` : ''}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                        countsPct
+                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {countsPct ? 'Conta %' : 'Livre'}
+                    </span>
                   </div>
 
-                  {canManageAttendance && (
-                    <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700 space-y-2">
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={() => handleMarkAttendance(inscricao, true)}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] border transition-colors ${
-                            state === true
-                              ? 'bg-[#16a34a] text-white border-[#15803d]'
-                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
-                          }`}
-                        >
-                          {isSaving ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Check className="w-3.5 h-3.5" />
-                          )}
-                          <span>Presente</span>
-                        </button>
+                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                    {session.titulo}
+                  </p>
 
-                        <button
-                          type="button"
-                          disabled={isSaving}
-                          onClick={() => handleMarkAttendance(inscricao, false)}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] border transition-colors ${
-                            state === false
-                              ? 'bg-red-600 text-white border-red-700'
-                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-red-400'
-                          }`}
-                        >
-                          <X className="w-3.5 h-3.5" />
-                          <span>Ausente</span>
-                        </button>
-                      </div>
-
-                      {(() => {
-                        const existingCert = findCertificateForInscription(inscricao);
-                        const isIssuing = issuingId === inscricao.id_inscricao;
-
-                        if (existingCert) {
-                          return (
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between text-[11px] font-mono text-emerald-700 dark:text-emerald-300 px-1">
-                                <span>Emitido:</span>
-                                <span className="font-bold">{existingCert.codigo_validacao}</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleDownloadExistingCert(existingCert)}
-                                className="w-full py-2 rounded-xl text-xs font-bold bg-[#16a34a] hover:bg-[#15803d] text-white cursor-pointer min-h-[40px] flex items-center justify-center gap-1.5"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                                <span>Baixar PDF do Certificado</span>
-                              </button>
-                            </div>
-                          );
-                        }
-
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => handleEmitirParaAluno(inscricao)}
-                            disabled={state !== true || isIssuing}
-                            className={`w-full py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] flex items-center justify-center gap-1.5 ${
-                              state === true
-                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-pointer'
-                                : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed'
-                            }`}
-                          >
-                            {isIssuing ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Award className="w-3.5 h-3.5" />
-                            )}
-                            <span>{isIssuing ? 'Emitindo PDF...' : 'Emitir e Baixar PDF'}</span>
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  )}
-                </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 pt-0.5">
+                    <span>
+                      {counts.p}P · {counts.j}J · {counts.f}F
+                    </span>
+                    {session.horario && (
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        {session.horario}
+                      </span>
+                    )}
+                  </div>
+                </button>
               );
             })}
           </div>
-        )}
+        </div>
 
-        {/* Desktop Table (>= md) */}
-        {!isLoadingRoster && !rosterError && filteredInscritos.length > 0 && (
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-              <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-white/10 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                <tr>
-                  <th className="px-5 py-3.5">Participante</th>
-                  <th className="px-5 py-3.5">Matrícula / Registro</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-center">Marcar Frequência</th>
-                  <th className="px-5 py-3.5 text-right">Certificado</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/10">
-                {filteredInscritos.map((inscricao) => {
-                  const state = getAttendanceState(inscricao.id_inscricao);
-                  const isSaving = savingId === inscricao.id_inscricao;
+        {/* Right Column: Selected Session Roster */}
+        <div className="lg:col-span-8 bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 overflow-hidden">
+          {selectedSession && (
+            <div className="p-4 sm:p-5 border-b border-slate-200/80 dark:border-white/10 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    {selectedSession.dia || activeEvento?.data_formatada || 'Cronograma Oficial'}
+                    {selectedSession.tipo ? ` · ${selectedSession.tipo}` : ''}
+                    {selectedSession.horario ? ` · ${selectedSession.horario}` : ''}
+                  </p>
+                  <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50 mt-0.5 leading-snug">
+                    {selectedSession.titulo}
+                  </h2>
+                </div>
 
-                  return (
-                    <tr
-                      key={`att-${inscricao.id_inscricao}`}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-xs font-mono tabular-nums font-bold text-slate-600 dark:text-slate-300">
+                    {selectedSessionCounts.p}P · {selectedSessionCounts.j}J · {selectedSessionCounts.f}F
+                  </span>
+                </div>
+              </div>
+
+              {/* Session-specific P/J/F progress bar */}
+              {eventInscriptions.length > 0 && (
+                <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden flex">
+                  {selectedSessionCounts.p > 0 && (
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-300"
+                      style={{
+                        width: `${Math.round((selectedSessionCounts.p / eventInscriptions.length) * 100)}%`,
+                      }}
+                    />
+                  )}
+                  {selectedSessionCounts.j > 0 && (
+                    <div
+                      className="h-full bg-amber-400 transition-all duration-300"
+                      style={{
+                        width: `${Math.round((selectedSessionCounts.j / eventInscriptions.length) * 100)}%`,
+                      }}
+                    />
+                  )}
+                  {selectedSessionCounts.f > 0 && (
+                    <div
+                      className="h-full bg-red-500 transition-all duration-300"
+                      style={{
+                        width: `${Math.round((selectedSessionCounts.f / eventInscriptions.length) * 100)}%`,
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Quick Filter Tabs */}
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                <div className="flex items-center gap-1 p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-xl text-xs font-semibold">
+                  {(
+                    [
+                      { id: 'TODOS', label: `Todos (${eventInscriptions.length})` },
+                      { id: 'ELEGIVEIS', label: `Elegíveis ≥ ${minPercentRequired}% (${eligibleInscriptions.length})` },
+                      { id: 'PENDENTES', label: `Pendentes (${selectedSessionCounts.pending})` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setParticipantFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap min-h-[32px] ${
+                        participantFilter === f.id
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs font-bold'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
                     >
-                      <td className="px-5 py-3.5">
-                        <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                          {inscricao.usuario_nome || 'Participante'}
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {rosterError && (
+            <div className="p-6 text-center text-xs text-red-600 dark:text-red-400 flex flex-col items-center gap-2">
+              <AlertCircle className="w-6 h-6" />
+              <p>{rosterError}</p>
+            </div>
+          )}
+
+          {isLoadingRoster && (
+            <div className="p-5 space-y-3">
+              {[1, 2, 3, 4].map((row) => (
+                <div
+                  key={row}
+                  className="h-14 rounded-xl iv-skeleton border border-slate-200/50 dark:border-slate-800"
+                />
+              ))}
+            </div>
+          )}
+
+          {!isLoadingRoster && !rosterError && filteredInscritos.length === 0 && (
+            <div className="p-8 sm:p-12 text-center">
+              <Users className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2.5" />
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                {eventInscriptions.length === 0
+                  ? 'Nenhum participante inscrito neste evento'
+                  : 'Nenhum participante corresponde ao filtro'}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {eventInscriptions.length === 0
+                  ? 'Assim que alunos se inscreverem, aparecerão aqui por sessão.'
+                  : 'Ajuste a busca ou o filtro selecionado.'}
+              </p>
+            </div>
+          )}
+
+          {!isLoadingRoster && !rosterError && filteredInscritos.length > 0 && selectedSession && (
+            <div className="divide-y divide-slate-100 dark:divide-white/10">
+              {filteredInscritos.map((insc) => {
+                const sessionStatus = getInscriptionSessionStatus(
+                  insc,
+                  eventFrequencias,
+                  selectedSession.id_atividade
+                );
+                const stats = participantStatsByInscricao.get(insc.id_inscricao) || {
+                  percentual: 0,
+                  countableTotal: 1,
+                  attendedCount: 0,
+                  justifiedCount: 0,
+                };
+                const meetsCertThreshold = emitsCertificates && stats.percentual >= minPercentRequired;
+                const existingCert = findCertificateForInscription(insc);
+                const isIssuing = issuingId === insc.id_inscricao;
+                const isSavingThis =
+                  savingKey === `${insc.id_inscricao}-${selectedSession.id_atividade}`;
+
+                return (
+                  <div
+                    key={`matrix-row-${insc.id_inscricao}`}
+                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {insc.usuario_nome || 'Participante'}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {inscricao.usuario_email || 'Sem e-mail'}
-                        </p>
-                      </td>
+                        {existingCert && (
+                          <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                            {existingCert.codigo_validacao}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                        Matrícula {insc.usuario_matricula || 'S/N'} · Acumulado:{' '}
+                        <span
+                          className={`font-bold ${
+                            stats.percentual >= minPercentRequired
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : stats.percentual > 0
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {stats.percentual}%
+                        </span>
+                      </p>
+                    </div>
 
-                      <td className="px-5 py-3.5 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                        <p>{inscricao.usuario_matricula || 'S/N'}</p>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                          {new Date(inscricao.data_inscricao).toLocaleDateString('pt-BR')}
-                        </p>
-                      </td>
-
-                      <td className="px-5 py-3.5 whitespace-nowrap">
-                        {renderStatusLabel(state)}
-                      </td>
-
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            type="button"
-                            disabled={!canManageAttendance || isSaving}
-                            onClick={() => handleMarkAttendance(inscricao, true)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all duration-300 border whitespace-nowrap ${
-                              !canManageAttendance
-                                ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
-                                : state === true
-                                ? 'bg-[#16a34a] text-white border-[#15803d] shadow-xs cursor-pointer'
-                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Presente</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={!canManageAttendance || isSaving}
-                            onClick={() => handleMarkAttendance(inscricao, false)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all duration-300 border whitespace-nowrap ${
-                              !canManageAttendance
-                                ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
-                                : state === false
-                                ? 'bg-red-600 text-white border-red-700 shadow-xs cursor-pointer'
-                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-red-400 hover:text-red-700 dark:hover:text-red-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer'
-                            }`}
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            <span>Ausente</span>
-                          </button>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        {(() => {
-                          const existingCert = findCertificateForInscription(inscricao);
-                          const isIssuing = issuingId === inscricao.id_inscricao;
-
-                          if (existingCert) {
-                            return (
-                              <div className="inline-flex items-center gap-2">
-                                <span
-                                  className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-1 rounded-md border border-emerald-200 dark:border-emerald-800"
-                                  title="Certificado já emitido"
-                                >
-                                  {existingCert.codigo_validacao}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDownloadExistingCert(existingCert)}
-                                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#16a34a] hover:bg-[#15803d] text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                  <span>Baixar PDF</span>
-                                </button>
-                              </div>
-                            );
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
+                      {/* Square P / F / J buttons */}
+                      <div className="flex items-center gap-1.5" role="group" aria-label={`Presença de ${insc.usuario_nome}`}>
+                        <button
+                          type="button"
+                          disabled={!canManageAttendance || isSavingThis}
+                          onClick={() =>
+                            handleMarkSessionStatus(insc, 'P', selectedSession.id_atividade)
                           }
+                          title="Presente (P)"
+                          className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
+                            !canManageAttendance
+                              ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                              : sessionStatus === 'P'
+                              ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer'
+                          }`}
+                        >
+                          P
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canManageAttendance || isSavingThis}
+                          onClick={() =>
+                            handleMarkSessionStatus(insc, 'F', selectedSession.id_atividade)
+                          }
+                          title="Falta (F)"
+                          className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
+                            !canManageAttendance
+                              ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                              : sessionStatus === 'F'
+                              ? 'bg-red-600 text-white border-red-700 shadow-sm'
+                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-red-400 hover:text-red-700 dark:hover:text-red-300 cursor-pointer'
+                          }`}
+                        >
+                          F
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canManageAttendance || isSavingThis}
+                          onClick={() =>
+                            handleMarkSessionStatus(insc, 'J', selectedSession.id_atividade)
+                          }
+                          title="Falta Justificada (J)"
+                          className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
+                            !canManageAttendance
+                              ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                              : sessionStatus === 'J'
+                              ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-amber-400 hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer'
+                          }`}
+                        >
+                          J
+                        </button>
+                      </div>
 
-                          return (
-                            <button
-                              type="button"
-                              onClick={() => handleEmitirParaAluno(inscricao)}
-                              disabled={!canManageAttendance || state !== true || isIssuing}
-                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 inline-flex items-center gap-1.5 whitespace-nowrap ${
-                                canManageAttendance && state === true
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white border border-emerald-200 dark:border-emerald-800 hover:scale-[1.02] active:scale-[0.98] cursor-pointer'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 border border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-60'
-                              }`}
-                            >
-                              {isIssuing ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Award className="w-3.5 h-3.5" />
-                              )}
-                              <span>{isIssuing ? 'Emitindo...' : 'Emitir e Baixar'}</span>
-                            </button>
-                          );
-                        })()}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                      {/* Certificate Action */}
+                      {existingCert ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadExistingCert(existingCert)}
+                          className="px-3 h-10 rounded-xl text-xs font-bold bg-[#16a34a] hover:bg-[#15803d] text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                          title="Baixar certificado em PDF"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>PDF</span>
+                        </button>
+                      ) : emitsCertificates ? (
+                        <button
+                          type="button"
+                          onClick={() => handleEmitirParaAluno(insc)}
+                          disabled={!canManageAttendance || !meetsCertThreshold || isIssuing}
+                          title={
+                            meetsCertThreshold
+                              ? 'Emitir certificado individual'
+                              : `Requer mínimo de ${minPercentRequired}% de frequência`
+                          }
+                          className={`px-3 h-10 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap border transition-colors ${
+                            canManageAttendance && meetsCertThreshold
+                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white border-emerald-200 dark:border-emerald-800 cursor-pointer'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-65'
+                          }`}
+                        >
+                          {isIssuing ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Award className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isIssuing ? 'Emitindo...' : 'Emitir'}</span>
+                        </button>
+                      ) : (
+                        <span className="px-2.5 h-10 rounded-xl text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 inline-flex items-center gap-1 border border-slate-200/70 dark:border-white/5">
+                          <Ban className="w-3 h-3" />
+                          Sem cert.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Audit Logs Modal (createPortal at z-[70]) */}
+      {isLogsOpen &&
+        activeEvento &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 overflow-y-auto"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsLogsOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="attendance-logs-title"
+              className="w-full max-w-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-2xl overflow-hidden my-auto max-h-[88vh] flex flex-col iv-modal-in"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2
+                    id="attendance-logs-title"
+                    className="font-display text-base font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2"
+                  >
+                    <History className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Logs de Auditoria</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {activeEvento.titulo}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsLogsOpen(false)}
+                  aria-label="Fechar logs de auditoria"
+                  className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-2.5 flex-1">
+                {isLoadingLogs ? (
+                  <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                    <span>Carregando histórico do evento...</span>
+                  </div>
+                ) : modalLogs.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Nenhum registro de auditoria encontrado para este evento.
+                  </div>
+                ) : (
+                  modalLogs.map((entry) => (
+                    <div
+                      key={entry.id_log}
+                      className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          {LOG_ACTION_LABELS[entry.acao] || entry.acao}
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                          {new Date(entry.created_at).toLocaleString('pt-BR')}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-800 dark:text-slate-100">{entry.detalhes}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Autor: <strong className="text-slate-700 dark:text-slate-200">{entry.autor_nome}</strong>
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

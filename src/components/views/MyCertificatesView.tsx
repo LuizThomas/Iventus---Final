@@ -292,15 +292,6 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                 {/* Mobile & Narrow Viewport Crisp Institutional Certificate Preview */}
                 <div className="md:hidden bg-[#fefffe] text-slate-900 rounded-xl border-[3px] border-[#15803d] p-2 shadow-md">
                   <div className="relative border border-[#16a34a] p-4 sm:p-5 text-center space-y-3">
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-2.5 left-2.5 w-2.5 h-2.5 rounded-full bg-red-600"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-red-600"
-                    />
-
                     <div className="space-y-0.5 pt-1">
                       <p className="text-[9px] font-bold tracking-wide text-slate-700">
                         REPÚBLICA FEDERATIVA DO BRASIL · MINISTÉRIO DA EDUCAÇÃO

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { ThemeToggle } from '../common/ThemeToggle';
+import { Logo } from '../common/Logo';
 
 interface ResetPasswordViewProps {
   onGoToLogin: () => void;
@@ -76,6 +77,9 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
       </div>
 
       <div className="w-full max-w-md bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-6 sm:p-10 iv-fade-up">
+        <div className="flex justify-center mb-4">
+          <Logo size="md" showText={false} />
+        </div>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 mb-4 text-center">
           Criação da nova senha
         </h2>

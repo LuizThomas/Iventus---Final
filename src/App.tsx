@@ -10,6 +10,9 @@ import {
   StatusConta,
   PerfilUsuario,
   EventoFeedback,
+  EventoAuditLog,
+  StaffOrganizerSummary,
+  StatusPresenca,
 } from './types';
 import { Navbar } from './components/layout/Navbar';
 import { Sidebar, ActiveTab } from './components/layout/Sidebar';
@@ -24,8 +27,14 @@ import { AdminUsersView } from './components/views/AdminUsersView';
 import { AdminCertificatesView } from './components/views/AdminCertificatesView';
 import { CertificateValidatorView } from './components/views/CertificateValidatorView';
 import { EventFeedbacksView } from './components/views/EventFeedbacksView';
-import { CreateEventModal, CreateEventPrefill } from './components/modals/CreateEventModal';
-import { EditEventModal } from './components/modals/EditEventModal';
+import { ReportsDashboardView } from './components/views/ReportsDashboardView';
+import {
+  CreateEventModal,
+  CreateEventPayload,
+  CreateEventPrefill,
+} from './components/modals/CreateEventModal';
+import { EditEventModal, EditEventPayload } from './components/modals/EditEventModal';
+import { isUserEventoCreatorOrAdmin } from './utils/eventHelpers';
 import { EventDetailsModal } from './components/modals/EventDetailsModal';
 import { LoginView } from './components/auth/LoginView';
 import { RegisterView } from './components/auth/RegisterView';
@@ -120,12 +129,15 @@ export default function App() {
   const [eventos, setEventos] = useState<Evento[]>(store.getEventos());
   const [atividades, setAtividades] = useState<Atividade[]>(store.getAtividades());
   const [inscricoes, setInscricoes] = useState<Inscricao[]>(store.getInscricoes());
+  const [frequencias, setFrequencias] = useState<Frequencia[]>(store.getFrequencias());
   const [certificados, setCertificados] = useState<Certificado[]>(store.getCertificados());
   const [favoritos, setFavoritos] = useState<number[]>(store.getFavoritos());
   const [solicitacoesCertificado, setSolicitacoesCertificado] = useState(
     store.getSolicitacoesCertificado()
   );
   const [feedbacks, setFeedbacks] = useState<EventoFeedback[]>(store.getFeedbacks());
+  const [logs, setLogs] = useState<EventoAuditLog[]>(store.getLogs());
+  const [availableOrganizers, setAvailableOrganizers] = useState<StaffOrganizerSummary[]>([]);
 
   // UI State
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
@@ -138,6 +150,7 @@ export default function App() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createEventPrefill, setCreateEventPrefill] = useState<CreateEventPrefill | null>(null);
   const [editModalEvento, setEditModalEvento] = useState<Evento | null>(null);
+  const [editModalInitialTab, setEditModalInitialTab] = useState<'dados' | 'logs'>('dados');
   const [detailsModalEvento, setDetailsModalEvento] = useState<Evento | null>(null);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocumentTab>('privacidade');
@@ -198,10 +211,24 @@ export default function App() {
           favoritos: data.favoritos,
           solicitacoesCertificado: data.solicitacoesCertificado,
           feedbacks: Array.isArray(data.feedbacks) ? data.feedbacks : undefined,
+          logs: Array.isArray(data.logs) ? data.logs : undefined,
         });
       }
     } catch {
       // ignore network interruptions
+    }
+  }, []);
+
+  const fetchStaffOrganizers = useCallback(async (tokenOverride?: string | null) => {
+    try {
+      const res = await apiFetch('/api/staff/organizers', {}, tokenOverride);
+      if (!res.ok) return;
+      const data = await res.json().catch(() => ({}));
+      if (data?.success && Array.isArray(data.organizers)) {
+        setAvailableOrganizers(data.organizers);
+      }
+    } catch {
+      // ignore
     }
   }, []);
 
@@ -294,6 +321,9 @@ export default function App() {
           setIsAuthenticated(true);
           setActiveTab('dashboard');
           await fetchWorkspace();
+          if (meData.user.perfil === 'PROFESSOR' || meData.user.perfil === 'ADMINISTRADOR') {
+            await fetchStaffOrganizers();
+          }
           if (meData.user.perfil === 'ADMINISTRADOR') {
             await fetchAdminUsers();
           }
@@ -315,7 +345,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [fetchAdminUsers, fetchWorkspace, verifyToken, resetToken]);
+  }, [fetchAdminUsers, fetchStaffOrganizers, fetchWorkspace, verifyToken, resetToken]);
 
   // Sync reactive store subscriptions
   useEffect(() => {
@@ -325,10 +355,12 @@ export default function App() {
       setEventos(store.getEventos());
       setAtividades(store.getAtividades());
       setInscricoes(store.getInscricoes());
+      setFrequencias(store.getFrequencias());
       setCertificados(store.getCertificados());
       setFavoritos(store.getFavoritos());
       setSolicitacoesCertificado(store.getSolicitacoesCertificado());
       setFeedbacks(store.getFeedbacks());
+      setLogs(store.getLogs());
     });
     return unsubscribe;
   }, []);
@@ -363,7 +395,9 @@ export default function App() {
       activeTab === 'dashboard' ||
       activeTab === 'configuracoes' ||
       activeTab === 'certificados' ||
-      activeTab === 'feedbacks_eventos'
+      activeTab === 'feedbacks_eventos' ||
+      activeTab === 'relatorios' ||
+      activeTab === 'inscritos_frequencia'
     ) {
       void fetchWorkspace();
     }
@@ -374,13 +408,28 @@ export default function App() {
     setAuthToken(token);
     store.setCurrentUser(user);
     setCurrentUser(user);
-    setIsAuthenticated(true);
+
+    setSearchTerm('');
+    setSelectedAttendanceEventId(null);
+    setCreateModalOpen(false);
+    setCreateEventPrefill(null);
+    setEditModalEvento(null);
+    setDetailsModalEvento(null);
     setActiveTab('dashboard');
 
-    await fetchWorkspace(token);
-    if (user.perfil === 'ADMINISTRADOR') {
-      await fetchAdminUsers(token);
+    if (typeof window !== 'undefined' && (window.location.pathname !== '/' || window.location.search)) {
+      window.history.replaceState({}, '', '/');
     }
+
+    await Promise.all([
+      fetchWorkspace(token),
+      user.perfil === 'PROFESSOR' || user.perfil === 'ADMINISTRADOR'
+        ? fetchStaffOrganizers(token)
+        : Promise.resolve(),
+      user.perfil === 'ADMINISTRADOR' ? fetchAdminUsers(token) : Promise.resolve(),
+    ]);
+
+    setIsAuthenticated(true);
   };
 
   // Switch Demo User ONLY in demo mode
@@ -411,7 +460,12 @@ export default function App() {
     store.clearSession();
     setAuthToken(null);
     setIsAuthenticated(false);
+    setAvailableOrganizers([]);
     setSelectedAttendanceEventId(null);
+    setCreateModalOpen(false);
+    setEditModalEvento(null);
+    setDetailsModalEvento(null);
+    setSearchTerm('');
     setAuthView('login');
   };
 
@@ -487,9 +541,7 @@ export default function App() {
     }
   };
 
-  const handleCreateEvento = async (
-    novo: Omit<Evento, 'id_evento' | 'created_at' | 'inscritos_count'>
-  ): Promise<void> => {
+  const handleCreateEvento = async (novo: CreateEventPayload): Promise<void> => {
     const response = await apiFetch('/api/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -511,13 +563,17 @@ export default function App() {
     }
 
     if (data.evento) {
-      store.upsertEventoFromServer(data.evento, data.atividade);
+      store.upsertEventoFromServer(
+        data.evento,
+        data.atividades || data.atividade,
+        Array.isArray(data.logs) ? data.logs : undefined
+      );
     }
     showToast('Evento criado e salvo com sucesso!');
     confetti({ particleCount: 50, spread: 60 });
   };
 
-  const handleSaveEvento = async (id_evento: number, updates: Partial<Evento>): Promise<void> => {
+  const handleSaveEvento = async (id_evento: number, updates: EditEventPayload): Promise<void> => {
     const response = await apiFetch(`/api/events/${id_evento}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -539,7 +595,11 @@ export default function App() {
     }
 
     if (data.evento) {
-      store.upsertEventoFromServer(data.evento);
+      store.upsertEventoFromServer(
+        data.evento,
+        Array.isArray(data.atividades) ? data.atividades : undefined,
+        Array.isArray(data.logs) ? data.logs : undefined
+      );
     }
     showToast('Alterações salvas no evento!');
   };
@@ -583,18 +643,33 @@ export default function App() {
     []
   );
 
+  const handleFetchEventLogs = useCallback(async (eventoId: number): Promise<EventoAuditLog[]> => {
+    const res = await apiFetch(`/api/events/${eventoId}/logs`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Erro ao buscar logs do evento.');
+    }
+    const list = Array.isArray(data.logs) ? data.logs : [];
+    store.setLogsForEvent(eventoId, list);
+    return list;
+  }, []);
+
   const handleSetPresenca = useCallback(
-    async (id_inscricao: number, presente: boolean): Promise<Frequencia> => {
+    async (
+      id_inscricao: number,
+      status_presenca: StatusPresenca,
+      id_atividade?: number
+    ): Promise<Frequencia> => {
       const res = await apiFetch(`/api/attendance/${id_inscricao}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presente }),
+        body: JSON.stringify({ status_presenca, id_atividade }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.frequencia) {
         throw new Error(data.message || 'Erro ao registrar frequência.');
       }
-      store.updateFrequenciaFromServer(data.frequencia);
+      store.updateFrequenciaFromServer(data.frequencia, data.log);
       await fetchWorkspace();
       return data.frequencia;
     },
@@ -621,7 +696,7 @@ export default function App() {
     if (!res.ok || !data.success || !data.certificado) {
       throw new Error(data.message || 'Erro ao emitir certificado.');
     }
-    store.addCertificadoFromServer(data.certificado);
+    store.addCertificadoFromServer(data.certificado, data.log);
     await fetchWorkspace();
     return data.certificado as Certificado;
   };
@@ -1095,7 +1170,10 @@ export default function App() {
                 userRole={currentUser.perfil}
                 currentUserId={currentUser.id_usuario}
                 onOpenCreateModal={() => setCreateModalOpen(true)}
-                onOpenEditModal={(evento) => setEditModalEvento(evento)}
+                onOpenEditModal={(evento, tab = 'dados') => {
+                  setEditModalInitialTab(tab);
+                  setEditModalEvento(evento);
+                }}
                 onDeleteEvento={handleDeleteEvento}
                 onOpenAttendanceForEvent={handleOpenAttendanceForEvent}
                 initialMode={activeTab === 'meus_eventos' ? 'gestao' : 'catalogo'}
@@ -1133,10 +1211,14 @@ export default function App() {
             {activeTab === 'inscritos_frequencia' && (
               <AttendanceView
                 eventos={eventos}
+                atividades={atividades}
                 certificados={certificados}
+                logs={logs}
                 currentUserId={currentUser.id_usuario}
+                userRole={currentUser.perfil}
                 initialEventId={selectedAttendanceEventId}
                 onFetchEventInscriptions={handleFetchEventInscriptions}
+                onFetchEventLogs={handleFetchEventLogs}
                 onSetPresenca={handleSetPresenca}
                 onEmitirCertificado={handleEmitirCertificado}
               />
@@ -1180,6 +1262,22 @@ export default function App() {
                 />
               )}
 
+            {activeTab === 'relatorios' &&
+              (currentUser.perfil === 'PROFESSOR' || currentUser.perfil === 'ADMINISTRADOR') && (
+                <ReportsDashboardView
+                  currentUser={currentUser}
+                  eventos={eventos}
+                  atividades={atividades}
+                  inscricoes={inscricoes}
+                  frequencias={frequencias}
+                  certificados={certificados}
+                  feedbacks={feedbacks}
+                  logs={logs}
+                  onFetchEventInscriptions={handleFetchEventInscriptions}
+                  onFetchEventLogs={handleFetchEventLogs}
+                />
+              )}
+
             {activeTab === 'validar_certificado' && (
               <CertificateValidatorView
                 onValidate={handleValidateCertificate}
@@ -1204,11 +1302,22 @@ export default function App() {
         }}
         onCreate={handleCreateEvento}
         organizadorId={currentUser.id_usuario}
+        availableOrganizers={availableOrganizers}
         prefillDraft={createEventPrefill}
       />
 
       <EditEventModal
         evento={editModalEvento}
+        atividades={atividades}
+        availableOrganizers={availableOrganizers}
+        logs={logs}
+        onFetchLogs={handleFetchEventLogs}
+        canDelete={
+          editModalEvento
+            ? isUserEventoCreatorOrAdmin(currentUser.id_usuario, currentUser.perfil, editModalEvento)
+            : false
+        }
+        initialTab={editModalInitialTab}
         isOpen={Boolean(editModalEvento)}
         onClose={() => setEditModalEvento(null)}
         onSave={handleSaveEvento}

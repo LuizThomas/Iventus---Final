@@ -19,6 +19,7 @@ import { Inscricao, Evento, PerfilUsuario, EventoFeedback } from '../../types';
 import { EventBanner } from '../../utils/eventImages';
 import { getEventTheme } from '../../utils/eventThemes';
 import { XP_PER_FEEDBACK } from '../../utils/gamification';
+import { canUserManageEvento, getRetentionCountdownLabel } from '../../utils/eventHelpers';
 
 interface MyRegistrationsViewProps {
   inscricoes: Inscricao[];
@@ -74,18 +75,20 @@ export const MyRegistrationsView: React.FC<MyRegistrationsViewProps> = ({
 
   // Scoped management view by role without granting unauthorized permissions
   const scopedEventosForFilter = useMemo(() => {
-    if (userRole === 'PROFESSOR' && currentUserId) {
-      return eventos.filter((e) => e.id_organizador === currentUserId);
+    if (userRole === 'PROFESSOR' && currentUserId !== undefined) {
+      return eventos.filter((e) => canUserManageEvento(currentUserId, userRole, e));
     }
     return eventos;
   }, [eventos, userRole, currentUserId]);
 
   const ownedEventIds = useMemo(() => {
-    if (!currentUserId) return new Set<number>();
+    if (currentUserId === undefined) return new Set<number>();
     return new Set(
-      eventos.filter((e) => e.id_organizador === currentUserId).map((e) => e.id_evento)
+      eventos
+        .filter((e) => canUserManageEvento(currentUserId, userRole, e))
+        .map((e) => e.id_evento)
     );
-  }, [eventos, currentUserId]);
+  }, [eventos, currentUserId, userRole]);
 
   const roleFilteredInscricoes = useMemo(() => {
     return activeInscricoes.filter((insc) => {
@@ -295,6 +298,21 @@ export const MyRegistrationsView: React.FC<MyRegistrationsViewProps> = ({
                           <span className="text-slate-400 dark:text-slate-500">Frequência:</span>
                           {renderAttendanceStatus(inscricao.presente)}
                         </div>
+                        {evento && (
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                            <span>Certificação:</span>
+                            <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                              {evento.emite_certificado === false
+                                ? 'Sem certificado'
+                                : `Mín. ${evento.percentual_minimo_presenca ?? 75}%`}
+                            </span>
+                          </div>
+                        )}
+                        {evento && getRetentionCountdownLabel(evento) && (
+                          <div className="text-[11px] font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                            Arquivo do evento · {getRetentionCountdownLabel(evento)}
+                          </div>
+                        )}
                       </div>
                     </div>
 

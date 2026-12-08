@@ -6,6 +6,8 @@ export type StatusEvento = 'RASCUNHO' | 'PUBLICADO' | 'ENCERRADO' | 'CANCELADO';
 
 export type StatusInscricao = 'CONFIRMADA' | 'CANCELADA';
 
+export type StatusPresenca = 'P' | 'F' | 'J';
+
 export type CategoriaEvento = 'Ensino' | 'Pesquisa' | 'Extensão' | 'Workshop';
 
 export type PassportAxisId =
@@ -53,10 +55,20 @@ export interface Usuario {
   created_at: string;
 }
 
+export interface StaffOrganizerSummary {
+  id_usuario: number;
+  nome: string;
+  email: string;
+  perfil: PerfilUsuario;
+  materias?: string | null;
+}
+
 export interface Evento {
   id_evento: number;
   id_organizador: number;
   organizador_nome?: string;
+  co_organizadores_ids?: number[];
+  co_organizadores_nomes?: string[];
   titulo: string;
   descricao: string;
   banner_url?: string | null;
@@ -65,6 +77,9 @@ export interface Evento {
   inicio_inscricoes: string;
   fim_inscricoes: string;
   status: StatusEvento;
+  status_alterado_em?: string | null;
+  emite_certificado?: boolean;
+  percentual_minimo_presenca?: number;
   local: string;
   modalidade: 'Presencial' | 'Online';
   categoria?: CategoriaEvento | null;
@@ -83,6 +98,9 @@ export interface Atividade {
   titulo: string;
   descricao?: string;
   tipo: string;
+  dia?: string;
+  horario?: string;
+  conta_percentual?: boolean;
   data_hora_inicio: string;
   data_hora_fim: string;
   local: string;
@@ -110,13 +128,16 @@ export interface Inscricao {
   evento_modalidade?: 'Presencial' | 'Online';
   evento_data?: string;
   presente?: boolean | null;
+  status_presenca?: StatusPresenca | null;
   frequencia_registrada_em?: string | null;
 }
 
 export interface Frequencia {
   id_frequencia: number;
   id_inscricao: number;
+  id_atividade?: number;
   presente: boolean;
+  status_presenca: StatusPresenca;
   data_registro: string;
 }
 
@@ -160,3 +181,14 @@ export interface EventoFeedback {
   usuario_nome?: string;
   usuario_email?: string;
 }
+
+export interface EventoAuditLog {
+  id_log: number;
+  id_evento: number;
+  autor_id?: number | null;
+  autor_nome: string;
+  acao: string;
+  detalhes?: string | null;
+  created_at: string;
+}
+

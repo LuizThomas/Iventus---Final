@@ -19,6 +19,7 @@ import {
   getAllUsersAdmin,
   getBootstrapStatus,
   getProfessorRequests,
+  listApprovedStaffOrganizers,
   loginUser,
   moderateProfessorRequest,
   registerUser,
@@ -37,6 +38,7 @@ import {
   createEvent,
   deleteEvent,
   getEventInscriptionsForAttendance,
+  getEventLogs,
   getWorkspaceDataForUser,
   inscribeInEvent,
   issueCertificate,
@@ -393,6 +395,16 @@ apiRouter.get('/events', async (req: Request, res: Response) => {
   }
 });
 
+apiRouter.get('/staff/organizers', async (req: Request, res: Response) => {
+  try {
+    await requireStaffUser(req);
+    const organizers = await listApprovedStaffOrganizers();
+    return res.status(200).json({ success: true, organizers });
+  } catch (err: any) {
+    return sendError(res, err, 'Erro ao listar organizadores disponíveis.');
+  }
+});
+
 apiRouter.post('/events', async (req: Request, res: Response) => {
   try {
     const staffUser = await requireStaffUser(req);
@@ -411,9 +423,23 @@ apiRouter.patch('/events/:id', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'ID de evento inválido.' });
     }
     const updated = await updateEvent(staffUser, eventoId, req.body || {});
-    return res.status(200).json({ success: true, evento: updated });
+    return res.status(200).json({ success: true, ...updated });
   } catch (err: any) {
     return sendError(res, err, 'Erro ao atualizar evento.');
+  }
+});
+
+apiRouter.get('/events/:id/logs', async (req: Request, res: Response) => {
+  try {
+    const staffUser = await requireStaffUser(req);
+    const eventoId = Number(req.params.id);
+    if (!Number.isFinite(eventoId)) {
+      return res.status(400).json({ success: false, message: 'ID de evento inválido.' });
+    }
+    const logs = await getEventLogs(staffUser, eventoId);
+    return res.status(200).json({ success: true, logs });
+  } catch (err: any) {
+    return sendError(res, err, 'Erro ao consultar logs do evento.');
   }
 });
 
@@ -517,7 +543,21 @@ apiRouter.post('/attendance/:inscricaoId/toggle', async (req: Request, res: Resp
     }
     const explicitPresente =
       typeof req.body?.presente === 'boolean' ? req.body.presente : undefined;
-    const result = await setOrToggleAttendance(staffUser, inscricaoId, explicitPresente);
+    const statusPresenca =
+      req.body?.status_presenca === 'P' ||
+      req.body?.status_presenca === 'F' ||
+      req.body?.status_presenca === 'J'
+        ? req.body.status_presenca
+        : undefined;
+    const atividadeId = Number.isFinite(Number(req.body?.id_atividade))
+      ? Number(req.body.id_atividade)
+      : undefined;
+
+    const result = await setOrToggleAttendance(staffUser, inscricaoId, {
+      explicitPresente,
+      statusPresenca,
+      atividadeId,
+    });
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
     return sendError(res, err, 'Erro ao registrar frequência.');
@@ -531,13 +571,28 @@ apiRouter.put('/attendance/:inscricaoId', async (req: Request, res: Response) =>
     if (!Number.isFinite(inscricaoId)) {
       return res.status(400).json({ success: false, message: 'ID de inscrição inválido.' });
     }
-    if (typeof req.body?.presente !== 'boolean') {
+    const statusPresenca =
+      req.body?.status_presenca === 'P' ||
+      req.body?.status_presenca === 'F' ||
+      req.body?.status_presenca === 'J'
+        ? req.body.status_presenca
+        : undefined;
+    const hasBoolean = typeof req.body?.presente === 'boolean';
+    if (!statusPresenca && !hasBoolean) {
       return res.status(400).json({
         success: false,
-        message: 'Informe o campo booleano "presente" (true para presença, false para ausência).',
+        message: 'Informe "status_presenca" (P, F ou J) ou o booleano "presente".',
       });
     }
-    const result = await setOrToggleAttendance(staffUser, inscricaoId, req.body.presente);
+    const atividadeId = Number.isFinite(Number(req.body?.id_atividade))
+      ? Number(req.body.id_atividade)
+      : undefined;
+
+    const result = await setOrToggleAttendance(staffUser, inscricaoId, {
+      explicitPresente: hasBoolean ? req.body.presente : undefined,
+      statusPresenca,
+      atividadeId,
+    });
     return res.status(200).json({ success: true, ...result });
   } catch (err: any) {
     return sendError(res, err, 'Erro ao atualizar frequência.');
@@ -647,7 +702,7 @@ apiRouter.patch('/admin/users', async (req: Request, res: Response) => {
   }
 });
 
-// 7. Jarvis Intelligent Assistant (Gemini server-side proxy)
+// 7. Edu Intelligent Assistant (Gemini server-side proxy)
 apiRouter.post('/assistant', async (req: Request, res: Response) => {
   try {
     const authUser = await requireAuthenticatedUser(req);
@@ -657,7 +712,7 @@ apiRouter.post('/assistant', async (req: Request, res: Response) => {
         success: false,
         errorCode: 'RATE_LIMITED',
         retryAfterSeconds: rl.retryAfterSeconds,
-        message: `Muitas mensagens enviadas ao Jarvis. Aguarde ${rl.retryAfterSeconds} segundos.`,
+        message: `Muitas mensagens enviadas ao Edu. Aguarde ${rl.retryAfterSeconds} segundos.`,
       });
     }
 
@@ -672,7 +727,7 @@ apiRouter.post('/assistant', async (req: Request, res: Response) => {
       ...result,
     });
   } catch (err: any) {
-    return sendError(res, err, 'Não foi possível processar sua solicitação no Jarvis.');
+    return sendError(res, err, 'Não foi possível processar sua solicitação com o Edu.');
   }
 });
 

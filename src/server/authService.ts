@@ -1912,3 +1912,40 @@ export async function updateUserStatusAdmin(params: {
   return sanitizeUser(current);
 }
 
+export async function listApprovedStaffOrganizers() {
+  await ensurePostgresSchema();
+
+  if (isConfiguredWithRealDatabase) {
+    const result = await query(
+      `SELECT id_usuario, nome, email, perfil, materias
+       FROM usuario
+       WHERE perfil IN ('PROFESSOR', 'ADMINISTRADOR')
+         AND status_conta = 'ATIVO'
+       ORDER BY nome ASC`
+    );
+    return result.rows.map((r) => ({
+      id_usuario: Number(r.id_usuario),
+      nome: r.nome,
+      email: r.email,
+      perfil: r.perfil,
+      materias: r.materias ?? null,
+    }));
+  }
+
+  return inMemoryUsers
+    .filter(
+      (u) =>
+        (u.perfil === 'PROFESSOR' || u.perfil === 'ADMINISTRADOR') &&
+        u.status_conta === 'ATIVO'
+    )
+    .map((u) => ({
+      id_usuario: u.id_usuario,
+      nome: u.nome,
+      email: u.email,
+      perfil: u.perfil,
+      materias: u.materias ?? null,
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Plus,
@@ -9,8 +10,17 @@ import {
   Loader2,
   Sparkles,
   Wand2,
+  Users,
+  CalendarClock,
+  Award,
 } from 'lucide-react';
-import { CategoriaEvento, Evento, StatusEvento, TipoEvento } from '../../types';
+import {
+  CategoriaEvento,
+  Evento,
+  StaffOrganizerSummary,
+  StatusEvento,
+  TipoEvento,
+} from '../../types';
 import {
   EVENT_THEMES,
   EVENT_TYPES,
@@ -23,7 +33,7 @@ import {
 } from '../../utils/eventCoverGenerator';
 
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
-const MAX_IMAGE_BYTES = Math.floor(1.4 * 1024 * 1024); // ~1.4 MB raw -> <= 2M chars base64
+const MAX_IMAGE_BYTES = Math.floor(1.4 * 1024 * 1024);
 
 const PT_MONTHS: Record<string, number> = {
   janeiro: 1,
@@ -71,19 +81,16 @@ function parseSingleDateToken(token: string): Date | null {
   const clean = token.trim();
   if (!clean) return null;
 
-  // DD/MM/YYYY or DD-MM-YYYY
   const brMatch = clean.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
   if (brMatch) {
     return makeValidLocalDate(Number(brMatch[3]), Number(brMatch[2]), Number(brMatch[1]));
   }
 
-  // YYYY-MM-DD
   const isoMatch = clean.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (isoMatch) {
     return makeValidLocalDate(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
   }
 
-  // DD de <mês> de YYYY
   const extMatch = clean.match(/^(\d{1,2})\s+de\s+([a-zçãõáéíóúâêô]+)\s+de\s+(\d{4})$/i);
   if (extMatch) {
     const month = PT_MONTHS[extMatch[2].toLowerCase()];
@@ -107,7 +114,6 @@ function parseEventDates(raw: string): {
   let startDate: Date | null = null;
   let endDate: Date | null = null;
 
-  // Ex: "20 a 22 de Outubro de 2026"
   const sameMonthRange = clean.match(
     /^(\d{1,2})\s*(?:a|ate|até|-|–)\s*(\d{1,2})\s+de\s+([a-zçãõáéíóúâêô]+)\s+de\s+(\d{4})$/i
   );
@@ -119,7 +125,6 @@ function parseEventDates(raw: string): {
       endDate = makeValidLocalDate(year, month, Number(sameMonthRange[2]));
     }
   } else {
-    // Ex: "30 de Setembro a 02 de Outubro de 2026"
     const crossMonthRange = clean.match(
       /^(\d{1,2})\s+de\s+([a-zçãõáéíóúâêô]+)\s*(?:a|ate|até|-|–)\s*(\d{1,2})\s+de\s+([a-zçãõáéíóúâêô]+)\s+de\s+(\d{4})$/i
     );
@@ -228,6 +233,13 @@ function validateEventTime(rawHorario: string, startDate: Date | null): string |
   return null;
 }
 
+export interface SubatividadeDraft {
+  titulo: string;
+  dia: string;
+  horario: string;
+  conta_percentual: boolean;
+}
+
 export interface CreateEventPrefill {
   titulo?: string;
   local?: string;
@@ -242,13 +254,16 @@ export interface CreateEventPrefill {
   banner_url?: string | null;
 }
 
+export type CreateEventPayload = Omit<Evento, 'id_evento' | 'created_at' | 'inscritos_count'> & {
+  subatividades?: SubatividadeDraft[];
+};
+
 interface CreateEventModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (
-    eventoData: Omit<Evento, 'id_evento' | 'created_at' | 'inscritos_count'>
-  ) => Promise<void> | void;
+  onCreate: (eventoData: CreateEventPayload) => Promise<void> | void;
   organizadorId: number;
+  availableOrganizers?: StaffOrganizerSummary[];
   prefillDraft?: CreateEventPrefill | null;
 }
 
@@ -257,6 +272,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   onClose,
   onCreate,
   organizadorId,
+  availableOrganizers = [],
   prefillDraft,
 }) => {
   const [nome, setNome] = useState('');
@@ -273,6 +289,13 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [limiteVagas, setLimiteVagas] = useState<number>(100);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [coverVariant, setCoverVariant] = useState(0);
+
+  // Co-organizers, Subactivities & Certificate rules
+  const [coOrganizadoresIds, setCoOrganizadoresIds] = useState<number[]>([]);
+  const [emiteCertificado, setEmiteCertificado] = useState<boolean>(true);
+  const [percentualMinimo, setPercentualMinimo] = useState<number>(75);
+  const [subatividades, setSubatividades] = useState<SubatividadeDraft[]>([]);
+
   const [imageError, setImageError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [nomeError, setNomeError] = useState<string | null>(null);
@@ -287,6 +310,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const dataInputRef = useRef<HTMLInputElement>(null);
   const horarioInputRef = useRef<HTMLInputElement>(null);
   const descricaoInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const selectableOrganizers = availableOrganizers.filter((u) => u.id_usuario !== organizadorId);
 
   useEffect(() => {
     if (isOpen && prefillDraft) {
@@ -333,7 +358,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, isSubmitting, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const validateNome = (value: string): string | null =>
     value.trim() ? null : 'O nome do evento é obrigatório.';
@@ -391,6 +416,37 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     if (descricaoError) setDescricaoError(validateDescricao(value));
   };
 
+  const toggleCoOrganizer = (userId: number) => {
+    setCoOrganizadoresIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
+  const handleAddSubatividade = () => {
+    setSubatividades((prev) => [
+      ...prev,
+      {
+        titulo: '',
+        dia: data.trim() || 'Dia 1',
+        horario: horario.trim() || '08:00h - 10:00h',
+        conta_percentual: true,
+      },
+    ]);
+  };
+
+  const handleUpdateSubatividade = (
+    idx: number,
+    patch: Partial<SubatividadeDraft>
+  ) => {
+    setSubatividades((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+    );
+  };
+
+  const handleRemoveSubatividade = (idx: number) => {
+    setSubatividades((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -429,6 +485,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       return;
     }
 
+    const validSubatividades = subatividades
+      .map((s) => ({
+        titulo: s.titulo.trim(),
+        dia: s.dia.trim() || data.trim() || 'A definir',
+        horario: s.horario.trim() || horario.trim() || '08:00h - 18:00h',
+        conta_percentual: s.conta_percentual,
+      }))
+      .filter((s) => s.titulo.length >= 2);
+
     setIsSubmitting(true);
     setFormError(null);
     setImageError(null);
@@ -436,6 +501,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     try {
       await onCreate({
         id_organizador: organizadorId,
+        co_organizadores_ids: coOrganizadoresIds,
+        emite_certificado: emiteCertificado,
+        percentual_minimo_presenca: emiteCertificado
+          ? Math.max(0, Math.min(100, Math.round(Number(percentualMinimo) || 0)))
+          : 0,
         titulo: nome.trim(),
         descricao: descricao.trim() || 'Descrição oficial do evento acadêmico no IFCE.',
         banner_url: bannerUrl,
@@ -452,6 +522,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         limite_vagas: Math.max(5, Math.min(5000, Number(limiteVagas) || 100)),
         data_formatada: data.trim() || '20 a 22 de Outubro de 2026',
         horario_formatado: horario.trim() || '08:00h - 18:00h',
+        subatividades: validSubatividades.length > 0 ? validSubatividades : undefined,
       });
 
       setNome('');
@@ -465,6 +536,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setCargaHoraria(20);
       setLimiteVagas(100);
       setBannerUrl(null);
+      setCoOrganizadoresIds([]);
+      setEmiteCertificado(true);
+      setPercentualMinimo(75);
+      setSubatividades([]);
       setImageError(null);
       setFormError(null);
       setNomeError(null);
@@ -525,28 +600,34 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     reader.readAsDataURL(file);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-event-modal-title"
+      className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onClose();
+      }}
     >
-      <div className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto">
-        <div className="flex items-center justify-between px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-100/80 dark:border-white/10 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-t-2xl sm:rounded-t-3xl">
-          <div className="flex items-center gap-3">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-event-modal-title"
+        className="relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto"
+      >
+        <div className="flex items-center justify-between px-4 sm:px-8 py-4 sm:py-5 border-b border-slate-100/80 dark:border-white/10 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-t-2xl sm:rounded-t-3xl">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <CalendarPlus className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="create-event-modal-title"
                 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50 leading-tight tracking-tight"
               >
                 Criar Novo Evento
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Preencha as informações oficiais para divulgação no catálogo acadêmico
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                Configure cronograma, co-organizadores e critérios de certificação
               </p>
             </div>
           </div>
@@ -561,7 +642,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="p-5 sm:p-8 flex flex-col md:flex-row gap-6 md:gap-8">
+        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-8 flex flex-col md:flex-row gap-6 md:gap-8">
           <div className="w-full md:w-64 shrink-0 space-y-5">
             <div>
               <div className="flex items-center justify-between mb-2">
@@ -583,7 +664,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 )}
               </div>
               <label
-                className={`w-full h-48 sm:h-52 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-colors overflow-hidden group ${
+                className={`w-full h-44 sm:h-48 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-colors overflow-hidden group ${
                   imageError
                     ? 'border-red-400 dark:border-red-600 bg-red-50/40 dark:bg-red-950/20'
                     : 'border-slate-300 dark:border-slate-700'
@@ -597,7 +678,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 px-4 text-center">
-                    <Plus className="w-10 h-10 stroke-[1.5] mb-2 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+                    <Plus className="w-9 h-9 stroke-[1.5] mb-2 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
                     <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                       Enviar banner
                     </span>
@@ -638,10 +719,6 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 <span>{bannerUrl ? 'Gerar Outro Estilo de Capa' : 'Gerar Capa Temática'}</span>
               </button>
 
-              <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Direitos autorais: envie apenas artes próprias, licenciadas ou geradas pela plataforma.
-              </p>
-
               {imageError && (
                 <div className="mt-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-[11px] font-semibold text-red-700 dark:text-red-300 flex items-start gap-2 leading-snug">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -680,9 +757,52 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Certification Rules Card */}
+            <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+                <Award className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Regras de Certificação</span>
+              </div>
+
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={emiteCertificado}
+                  onChange={(e) => setEmiteCertificado(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-300 dark:border-slate-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                />
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-200 leading-snug">
+                  Emitirá certificado digital aos participantes
+                </span>
+              </label>
+
+              {emiteCertificado && (
+                <div>
+                  <label
+                    htmlFor="create-event-min-pct"
+                    className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1"
+                  >
+                    Presença mínima exigida (%)
+                  </label>
+                  <input
+                    id="create-event-min-pct"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={percentualMinimo}
+                    onChange={(e) =>
+                      setPercentualMinimo(Math.max(0, Math.min(100, Number(e.target.value) || 0)))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-500"
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="flex-1 space-y-4">
+          <div className="flex-1 space-y-4 min-w-0">
             <div>
               <label
                 htmlFor="create-event-nome"
@@ -947,6 +1067,127 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               </div>
             </div>
 
+            {/* Co-Organizers Multi-Select */}
+            {selectableOrganizers.length > 0 && (
+              <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Organizadores Compartilhados (Opcional)</span>
+                  </span>
+                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    {coOrganizadoresIds.length} selecionado(s)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto pr-1">
+                  {selectableOrganizers.map((staff) => {
+                    const checked = coOrganizadoresIds.includes(staff.id_usuario);
+                    return (
+                      <label
+                        key={staff.id_usuario}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-100 font-semibold'
+                            : 'bg-white dark:bg-slate-900/70 border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleCoOrganizer(staff.id_usuario)}
+                          className="w-3.5 h-3.5 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 cursor-pointer shrink-0"
+                        />
+                        <span className="truncate flex-1">{staff.nome}</span>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {staff.perfil === 'ADMINISTRADOR' ? 'Admin' : 'Docente'}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Official Schedule / Subactivities Builder */}
+            <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <CalendarClock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Cronograma Oficial & Subatividades (Listas de Presença)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddSubatividade}
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Adicionar Subatividade</span>
+                </button>
+              </div>
+
+              {subatividades.length === 0 ? (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Se desejar dividir o evento em múltiplas palestras, oficinas ou dias com listas de
+                  frequência independentes, adicione as subatividades aqui. Caso contrário, será
+                  criada uma sessão principal única automaticamente.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {subatividades.map((sub, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 space-y-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={sub.titulo}
+                          onChange={(e) => handleUpdateSubatividade(idx, { titulo: e.target.value })}
+                          placeholder={`Nome da subatividade #${idx + 1} (ex: Abertura / Oficina Python)`}
+                          className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubatividade(idx)}
+                          className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 cursor-pointer shrink-0"
+                          aria-label={`Remover subatividade ${idx + 1}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                        <input
+                          type="text"
+                          value={sub.dia}
+                          onChange={(e) => handleUpdateSubatividade(idx, { dia: e.target.value })}
+                          placeholder="Dia (ex: 20/10/2026)"
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500"
+                        />
+                        <input
+                          type="text"
+                          value={sub.horario}
+                          onChange={(e) => handleUpdateSubatividade(idx, { horario: e.target.value })}
+                          placeholder="Horário (ex: 14:00 - 16:00)"
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500"
+                        />
+                        <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer px-1">
+                          <input
+                            type="checkbox"
+                            checked={sub.conta_percentual}
+                            onChange={(e) =>
+                              handleUpdateSubatividade(idx, { conta_percentual: e.target.checked })
+                            }
+                            className="w-3.5 h-3.5 rounded text-emerald-600 border-slate-300 cursor-pointer"
+                          />
+                          <span>Conta % p/ certificado</span>
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label
@@ -998,7 +1239,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <textarea
                 ref={descricaoInputRef}
                 id="create-event-descricao"
-                rows={5}
+                rows={4}
                 value={descricao}
                 onChange={(e) => handleDescricaoChange(e.target.value)}
                 onBlur={() => setDescricaoError(validateDescricao(descricao))}
@@ -1051,6 +1292,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

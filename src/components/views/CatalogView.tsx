@@ -17,11 +17,17 @@ import {
   Trash2,
   AlertTriangle,
   Loader2,
+  History,
 } from 'lucide-react';
 import { Evento, PerfilUsuario, TipoEvento } from '../../types';
 import { EventBanner } from '../../utils/eventImages';
 import { EVENT_TYPES, getEventTheme } from '../../utils/eventThemes';
 import { openLegalDocumentModal } from '../../utils/accessibility';
+import {
+  canUserManageEvento,
+  isUserEventoCreatorOrAdmin,
+  getRetentionCountdownLabel,
+} from '../../utils/eventHelpers';
 import { ProfessorEventsView } from './ProfessorEventsView';
 
 interface CatalogViewProps {
@@ -34,7 +40,7 @@ interface CatalogViewProps {
   userRole?: PerfilUsuario;
   currentUserId?: number;
   onOpenCreateModal?: () => void;
-  onOpenEditModal?: (evento: Evento) => void;
+  onOpenEditModal?: (evento: Evento, initialTab?: 'dados' | 'logs') => void;
   onDeleteEvento?: (id_evento: number) => Promise<void> | void;
   onOpenAttendanceForEvent?: (eventoId: number) => void;
   initialMode?: 'catalogo' | 'gestao';
@@ -265,7 +271,13 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             const isFav = favoritos.includes(evento.id_evento);
             const isInscrito = inscricoesIds.includes(evento.id_evento);
             const isOwner = currentUserId !== undefined && evento.id_organizador === currentUserId;
-            const canEdit = userRole === 'ADMINISTRADOR' || (userRole === 'PROFESSOR' && isOwner);
+            const canEdit =
+              currentUserId !== undefined
+                ? userRole !== 'PARTICIPANTE' && canUserManageEvento(currentUserId, userRole, evento)
+                : userRole === 'ADMINISTRADOR';
+            const isCoOrganizer = userRole === 'PROFESSOR' && !isOwner && canEdit;
+            const canDelete = isUserEventoCreatorOrAdmin(currentUserId ?? -1, userRole, evento);
+            const retentionLabel = getRetentionCountdownLabel(evento);
             const theme = getEventTheme(evento);
             const TypeIcon = theme.icon;
             const totalVagas = Math.max(1, evento.limite_vagas || 100);
@@ -336,9 +348,19 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           Encerrado
                         </span>
                       )}
+                      {retentionLabel && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-950/85 text-amber-300 border border-amber-400/35 tabular-nums shadow-xs">
+                          {retentionLabel}
+                        </span>
+                      )}
                       {isOwner && userRole === 'PROFESSOR' && evento.status === 'PUBLICADO' && (
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-600/95 text-white shadow-xs">
                           Seu evento
+                        </span>
+                      )}
+                      {isCoOrganizer && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-700/95 text-white shadow-xs">
+                          Co-organizador
                         </span>
                       )}
                     </div>
@@ -460,7 +482,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       )}
                     </div>
 
-                    {canEdit && (onOpenAttendanceForEvent || onOpenEditModal || onDeleteEvento) && (
+                    {canEdit && (onOpenAttendanceForEvent || onOpenEditModal || (canDelete && onDeleteEvento)) && (
                       <div className="pt-2 border-t border-slate-100/80 dark:border-white/10 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
                           Gestão do evento
@@ -476,17 +498,28 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             </button>
                           )}
                           {onOpenEditModal && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenEditModal(evento)}
-                              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
-                              title="Editar evento"
-                              aria-label="Editar evento"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => onOpenEditModal(evento, 'dados')}
+                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                title="Editar evento"
+                                aria-label="Editar evento"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onOpenEditModal(evento, 'logs')}
+                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                title="Logs do evento"
+                                aria-label="Logs do evento"
+                              >
+                                <History className="w-3.5 h-3.5" />
+                              </button>
+                            </>
                           )}
-                          {onDeleteEvento && (
+                          {canDelete && onDeleteEvento && (
                             <button
                               type="button"
                               onClick={() => setPendingDeleteEvento(evento)}

@@ -105,6 +105,8 @@ export interface LdsMessage {
   copilotCopy?: AssistantCopilotCopy;
   copilotCover?: AssistantCopilotCover;
   actionAppliedLabel?: string;
+  notice?: string;
+  noticeTone?: 'warning' | 'info';
   isError?: boolean;
 }
 
@@ -453,7 +455,7 @@ export function startEventCreationWizard(initialPrompt: string): {
       },
     },
     reply:
-      'Copiloto Jarvis de Criação ativado! Vou guiar você em 6 passos rápidos até a publicação.\n\n**Passo 1/6 — Título do Evento:**\nQual será o nome oficial do seu evento?',
+      'Copiloto Edu de Criação ativado! Vou guiar você em 6 passos rápidos até a publicação.\n\n**Passo 1/6 — Título do Evento:**\nQual será o nome oficial do seu evento?',
     quickOptions: ['Cancelar criação'],
   };
 }
@@ -1183,6 +1185,17 @@ export function resolveLocalLdsAssistant(
     };
   }
 
+  if (
+    (role === 'PROFESSOR' || role === 'ADMINISTRADOR') &&
+    (q.includes('relatorio') || q.includes('relatorios') || q.includes('metricas') || q.includes('indicadores'))
+  ) {
+    return {
+      reply:
+        'Abrindo a aba Dashboard e Relatórios para você analisar métricas comparativas e gerar relatórios em PDF.',
+      action: { type: 'NAVIGATE', targetTab: 'relatorios' },
+    };
+  }
+
   if (q.includes('configurac') || q.includes('perfil') || q.includes('tema') || q.includes('senha')) {
     return {
       reply:
@@ -1201,6 +1214,29 @@ export function resolveLocalLdsAssistant(
     }
   }
 
+  if (
+    q.includes('regra') ||
+    q.includes('regras') ||
+    q.includes('como funciona') ||
+    q.includes('presenca minima') ||
+    q.includes('retencao') ||
+    q.includes('7 dias') ||
+    q.includes('ajuda')
+  ) {
+    return {
+      reply:
+        'Aqui estão as principais regras acadêmicas do **IFCE Iventus**:\n' +
+        '• **Certificados:** Respeitam a presença mínima configurada no evento (padrão 75% nas sessões que contam frequência) ou regra sem emissão.\n' +
+        '• **Retenção de Eventos:** Eventos encerrados ou cancelados permanecem disponíveis por 7 dias antes da remoção automática.\n' +
+        '• **Gamificação:** +150 XP por certificado, +50 XP por presença confirmada e +25 XP por avaliação pós-evento nos 6 eixos do Passaporte Acadêmico.',
+      action: { type: 'NONE' },
+      quickOptions:
+        role === 'PARTICIPANTE'
+          ? ['Status do meu passaporte', 'Meus certificados', 'Quais eventos posso me inscrever?']
+          : ['Criar um novo evento', 'Abrir Dashboard e Relatórios', 'Gerar descrição persuasiva'],
+    };
+  }
+
   const roleCapabilities =
     role === 'ADMINISTRADOR'
       ? 'Como Administrador, posso atuar como seu Copiloto para criar eventos, gerar capas exclusivas, redigir descrições persuasivas e cronogramas, ou abrir aprovações institucionais.'
@@ -1209,7 +1245,7 @@ export function resolveLocalLdsAssistant(
       : 'Como Participante, acompanho seu Passaporte Acadêmico (6 eixos), verifico seus certificados e horas, e realizo inscrições em eventos.';
 
   return {
-    reply: `Olá, ${ctx.currentUser.nome.split(' ')[0]}! Eu sou o **Jarvis**, sua inteligência artificial no IFCE Iventus. ${roleCapabilities}`,
+    reply: `Olá, ${ctx.currentUser.nome.split(' ')[0]}! Eu sou o **Edu** (*Conectando você à Educação*), sua inteligência artificial no IFCE Iventus. ${roleCapabilities}`,
     action: { type: 'NONE' },
     quickOptions:
       role === 'PARTICIPANTE'

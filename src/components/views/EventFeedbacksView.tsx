@@ -10,6 +10,7 @@ import {
   Award,
 } from 'lucide-react';
 import { Evento, EventoFeedback, Usuario } from '../../types';
+import { canUserManageEvento } from '../../utils/eventHelpers';
 
 interface EventFeedbacksViewProps {
   feedbacks: EventoFeedback[];
@@ -39,16 +40,16 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
       .filter((fb) => {
         if (isAdmin) return true;
         const ev = eventsById.get(fb.id_evento);
-        return (
-          fb.organizador_id === currentUser.id_usuario ||
-          ev?.id_organizador === currentUser.id_usuario
-        );
+        if (ev && canUserManageEvento(currentUser.id_usuario, currentUser.perfil, ev)) {
+          return true;
+        }
+        return fb.organizador_id === currentUser.id_usuario;
       })
       .sort(
         (a, b) =>
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
-  }, [feedbacks, isAdmin, eventsById, currentUser.id_usuario]);
+  }, [feedbacks, isAdmin, eventsById, currentUser.id_usuario, currentUser.perfil]);
 
   const availableEvents = useMemo(() => {
     const map = new Map<number, string>();
@@ -58,11 +59,11 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
     });
     if (!isAdmin) {
       eventos
-        .filter((e) => e.id_organizador === currentUser.id_usuario)
+        .filter((e) => canUserManageEvento(currentUser.id_usuario, currentUser.perfil, e))
         .forEach((e) => map.set(e.id_evento, e.titulo));
     }
     return Array.from(map.entries()).map(([id, titulo]) => ({ id, titulo }));
-  }, [scopedFeedbacks, eventsById, isAdmin, eventos, currentUser.id_usuario]);
+  }, [scopedFeedbacks, eventsById, isAdmin, eventos, currentUser.id_usuario, currentUser.perfil]);
 
   const filteredFeedbacks = useMemo(() => {
     return scopedFeedbacks.filter((fb) => {

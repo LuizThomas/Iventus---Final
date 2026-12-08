@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Mail, Check, Loader2, ExternalLink, AlertCircle, ArrowRight } from 'lucide-react';
+import { Loader2, ExternalLink, AlertCircle, ArrowRight, Check } from 'lucide-react';
 import { ThemeToggle } from '../common/ThemeToggle';
+import { Logo } from '../common/Logo';
 
 interface ForgotPasswordViewProps {
   onGoToLogin: () => void;
@@ -55,8 +56,8 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
       </div>
 
       <div className="w-full max-w-md bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-8 sm:p-10 text-center iv-fade-up">
-        <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-6 text-slate-600 dark:text-slate-300">
-          <Mail className="w-8 h-8 stroke-[1.5]" />
+        <div className="flex justify-center mb-5">
+          <Logo size="md" showText={false} />
         </div>
 
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-50 mb-2">

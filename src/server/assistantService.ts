@@ -49,6 +49,7 @@ const VALID_TABS = new Set([
   'meus_eventos',
   'inscritos_frequencia',
   'feedbacks_eventos',
+  'relatorios',
   'moderacao_usuarios',
   'moderacao_certificados',
   'configuracoes',
@@ -66,6 +67,76 @@ const VALID_ACTIONS = new Set<AssistantActionType>([
   'DOWNLOAD_CERTIFICATE',
 ]);
 
+interface ClassifiedGeminiError {
+  statusCode: number;
+  errorCode:
+    | 'GEMINI_NOT_CONFIGURED'
+    | 'GEMINI_QUOTA_EXCEEDED'
+    | 'GEMINI_AUTH_ERROR'
+    | 'GEMINI_UNAVAILABLE';
+  message: string;
+  retryable: boolean;
+}
+
+function classifyGeminiApiError(err: any): ClassifiedGeminiError {
+  const rawStatus = Number(
+    err?.status ?? err?.statusCode ?? err?.response?.status ?? err?.error?.code ?? 0
+  );
+  const rawText = [
+    err?.message,
+    err?.status,
+    err?.code,
+    err?.error?.status,
+    err?.error?.message,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  if (
+    rawStatus === 429 ||
+    /resource_exhausted|exceeded the quota|quota|rate.?limit|too many requests|\b429\b/i.test(
+      rawText
+    )
+  ) {
+    return {
+      statusCode: 429,
+      errorCode: 'GEMINI_QUOTA_EXCEEDED',
+      message:
+        'O limite temporário de requisições da IA foi atingido no momento. Tente novamente em instantes ou continue usando os comandos locais do Edu. Se o aviso persistir, verifique a cota ou o plano da API no painel do servidor.',
+      retryable: false,
+    };
+  }
+
+  if (
+    rawStatus === 401 ||
+    rawStatus === 403 ||
+    /permission_denied|api_key_invalid|api key not valid|unauthenticated|unauthorized|acesso n[aã]o autorizado|forbidden|\b401\b|\b403\b/i.test(
+      rawText
+    )
+  ) {
+    return {
+      statusCode: 403,
+      errorCode: 'GEMINI_AUTH_ERROR',
+      message:
+        'A chave ou permissão de acesso à IA precisa de verificação no servidor. Enquanto isso, os recursos locais e estruturados do Edu seguem ativos.',
+      retryable: false,
+    };
+  }
+
+  return {
+    statusCode: 503,
+    errorCode: 'GEMINI_UNAVAILABLE',
+    message:
+      'O serviço de IA está temporariamente indisponível no momento. Tente novamente em instantes ou continue utilizando os recursos locais do Edu.',
+    retryable: rawStatus !== 400 && rawStatus !== 404,
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function askLdsAssistant(
   user: Omit<Usuario, 'senha_hash'>,
   input: {
@@ -74,10 +145,10 @@ export async function askLdsAssistant(
     history?: AssistantHistoryMessage[];
   }
 ): Promise<AssistantReplyResult> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     const err = new Error(
-      'GEMINI_API_KEY não configurada no servidor. O Jarvis operará no modo autônomo local.'
+      'A integração de IA não está configurada no servidor no momento. Os comandos locais do Edu continuam disponíveis normalmente.'
     );
     (err as any).statusCode = 503;
     (err as any).errorCode = 'GEMINI_NOT_CONFIGURED';
@@ -86,7 +157,7 @@ export async function askLdsAssistant(
 
   const cleanMessage = typeof input.message === 'string' ? input.message.trim().slice(0, 1200) : '';
   if (!cleanMessage) {
-    const err = new Error('Digite uma pergunta ou comando para o Jarvis.');
+    const err = new Error('Digite uma pergunta ou comando para o Edu.');
     (err as any).statusCode = 400;
     (err as any).errorCode = 'EMPTY_MESSAGE';
     throw err;
@@ -142,7 +213,7 @@ export async function askLdsAssistant(
             typeof m.content === 'string' &&
             m.content.trim().length > 0
         )
-        .map((m) => `${m.role === 'user' ? 'Usuário' : 'Jarvis'}: ${m.content.trim().slice(0, 500)}`)
+        .map((m) => `${m.role === 'user' ? 'Usuário' : 'Edu'}: ${m.content.trim().slice(0, 500)}`)
         .join('\n')
     : '';
 
@@ -172,7 +243,7 @@ export async function askLdsAssistant(
   const isStaff = user.perfil === 'PROFESSOR' || user.perfil === 'ADMINISTRADOR';
 
   const systemInstruction = `
-Você é o **Jarvis**, o assistente inteligente e copiloto oficial da plataforma acadêmica **IFCE Iventus** (gestão de eventos científicos do Instituto Federal do Ceará).
+Você é o **Edu** ("Edu — Conectando você à Educação"), o assistente inteligente e copiloto oficial da plataforma acadêmica **IFCE Iventus** (gestão de eventos científicos do Instituto Federal do Ceará).
 Responda sempre em Português do Brasil de forma clara, inspiradora, cordial e objetiva (2 a 5 frases curtas, usando marcadores curtos apenas quando listar eventos, eixos ou passos).
 
 ### Contexto Atual do Usuário Autenticado:
@@ -196,11 +267,12 @@ Responda sempre em Português do Brasil de forma clara, inspiradora, cordial e o
 4. "certificados" (Certificados): Pré-visualização e download do PDF oficial com código de validação.
 5. "validar_certificado" (Validar Certificado): Consulta de autenticidade pelo código único (ex: IFCE-...).
 6. "configuracoes" (Configurações): Editar perfil, foto, senha, alternar tema claro/escuro e visualizar Carta do Participante e Passaporte.
-7. "meus_eventos" (Eventos — modo gestão para PROFESSOR e ADMINISTRADOR): Gerenciar eventos próprios ou institucionais.
-8. "inscritos_frequencia" (Frequência e Presença — PROFESSOR e ADMINISTRADOR): Registrar presenças e emitir certificados em PDF.
+7. "meus_eventos" (Eventos — modo gestão para PROFESSOR e ADMINISTRADOR): Gerenciar eventos próprios, co-organizados ou institucionais.
+8. "inscritos_frequencia" (Frequência e Presença — PROFESSOR e ADMINISTRADOR): Registrar presenças por sessão/subatividade (P, F, J), ver logs e emitir certificados em PDF conforme percentual mínimo.
 9. "feedbacks_eventos" (Feedbacks e Avaliações — PROFESSOR e ADMINISTRADOR): Visualizar notas e comentários dos participantes nos eventos.
-10. "moderacao_usuarios" (Aprovação e Usuários — apenas ADMINISTRADOR).
-11. "moderacao_certificados" (Homologar Certificados — apenas ADMINISTRADOR).
+10. "relatorios" (Dashboard e Relatórios — PROFESSOR e ADMINISTRADOR): Métricas comparativas dos eventos, presença acumulada e geração de relatório institucional em PDF.
+11. "moderacao_usuarios" (Aprovação e Usuários — apenas ADMINISTRADOR).
+12. "moderacao_certificados" (Homologar Certificados — apenas ADMINISTRADOR).
 
 ### Dados Reais do Ambiente Atual:
 Eventos na plataforma:
@@ -209,7 +281,7 @@ ${JSON.stringify(eventsSummary)}
 Certificados do usuário:
 ${JSON.stringify(userCertificates)}
 
-### Superpoderes do Jarvis (Retorno Estruturado Opcional):
+### Superpoderes do Edu (Retorno Estruturado Opcional):
 1. **Copiloto de Criação ("copilot")**: ${
     isStaff
       ? 'Como o usuário é PROFESSOR ou ADMINISTRADOR, quando ele pedir para criar/gerar uma **descrição persuasiva** (kind: "DESCRIPTION"), **cronograma/roteiro** (kind: "SCHEDULE") ou **capa/banner/logo** (kind: "COVER") para um evento, preencha o objeto `copilot` com `kind`, `title`, `tipoEvento` (um entre: Palestra, Oficina / Workshop, Gincana / Competição, Minicurso, Simpósio / Mesa Redonda, Feira / Exposição), `categoria` (Ensino, Pesquisa, Extensão ou Workshop) e `content` (texto completo pronto para copiar no caso de DESCRIPTION ou SCHEDULE).'
@@ -241,69 +313,90 @@ Escolha a ação mais útil para executar na interface:
     ? `Histórico recente:\n${safeHistory}\n\nNova mensagem do usuário: ${cleanMessage}`
     : cleanMessage;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: promptContent,
-    config: {
-      systemInstruction,
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          reply: {
-            type: Type.STRING,
-            description: 'Resposta clara em Português do Brasil para o usuário.',
-          },
-          actionType: {
-            type: Type.STRING,
-            description:
-              'Uma entre: NONE, NAVIGATE, INSCRIBE_EVENT, OPEN_EVENT_DETAILS, OPEN_CREATE_EVENT, OPEN_ATTENDANCE, LIST_OPEN_EVENTS, DOWNLOAD_CERTIFICATE',
-          },
-          targetTab: {
-            type: Type.STRING,
-            description:
-              'Aba de destino quando actionType for NAVIGATE ou DOWNLOAD_CERTIFICATE.',
-          },
-          eventId: {
-            type: Type.INTEGER,
-            description: 'ID numérico do evento quando aplicável.',
-          },
-          eventTitle: {
-            type: Type.STRING,
-            description: 'Título do evento relacionado quando aplicável.',
-          },
-          certificateId: {
-            type: Type.INTEGER,
-            description: 'ID do certificado quando actionType for DOWNLOAD_CERTIFICATE.',
-          },
-          copilot: {
+  let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: promptContent,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
             type: Type.OBJECT,
-            description:
-              'Preencha apenas para professores/admins pedindo descrição persuasiva, cronograma ou capa.',
             properties: {
-              kind: {
+              reply: {
                 type: Type.STRING,
-                description: 'Uma entre: NONE, DESCRIPTION, SCHEDULE, COVER',
+                description: 'Resposta clara em Português do Brasil para o usuário.',
               },
-              title: { type: Type.STRING },
-              tipoEvento: { type: Type.STRING },
-              categoria: { type: Type.STRING },
-              content: { type: Type.STRING },
+              actionType: {
+                type: Type.STRING,
+                description:
+                  'Uma entre: NONE, NAVIGATE, INSCRIBE_EVENT, OPEN_EVENT_DETAILS, OPEN_CREATE_EVENT, OPEN_ATTENDANCE, LIST_OPEN_EVENTS, DOWNLOAD_CERTIFICATE',
+              },
+              targetTab: {
+                type: Type.STRING,
+                description:
+                  'Aba de destino quando actionType for NAVIGATE ou DOWNLOAD_CERTIFICATE.',
+              },
+              eventId: {
+                type: Type.INTEGER,
+                description: 'ID numérico do evento quando aplicável.',
+              },
+              eventTitle: {
+                type: Type.STRING,
+                description: 'Título do evento relacionado quando aplicável.',
+              },
+              certificateId: {
+                type: Type.INTEGER,
+                description: 'ID do certificado quando actionType for DOWNLOAD_CERTIFICATE.',
+              },
+              copilot: {
+                type: Type.OBJECT,
+                description:
+                  'Preencha apenas para professores/admins pedindo descrição persuasiva, cronograma ou capa.',
+                properties: {
+                  kind: {
+                    type: Type.STRING,
+                    description: 'Uma entre: NONE, DESCRIPTION, SCHEDULE, COVER',
+                  },
+                  title: { type: Type.STRING },
+                  tipoEvento: { type: Type.STRING },
+                  categoria: { type: Type.STRING },
+                  content: { type: Type.STRING },
+                },
+              },
             },
+            required: ['reply', 'actionType'],
           },
         },
-        required: ['reply', 'actionType'],
-      },
-    },
-  });
+      });
+      break;
+    } catch (upstreamErr: any) {
+      const classified = classifyGeminiApiError(upstreamErr);
+      if (classified.retryable && attempt < maxAttempts) {
+        await sleep(650 * attempt);
+        continue;
+      }
+      console.warn(
+        `[Edu AI] Upstream error classified as ${classified.errorCode} (HTTP ${classified.statusCode})`
+      );
+      const friendlyErr = new Error(classified.message);
+      (friendlyErr as any).statusCode = classified.statusCode;
+      (friendlyErr as any).errorCode = classified.errorCode;
+      throw friendlyErr;
+    }
+  }
 
-  const rawText = (response.text ?? '').trim();
+  const rawText = (response?.text ?? '').trim();
   let parsed: any = {};
   try {
     parsed = rawText ? JSON.parse(rawText) : {};
   } catch {
     parsed = {
-      reply: rawText || 'Pronto! Como o Jarvis pode acelerar sua jornada no IFCE Iventus?',
+      reply: rawText || 'Pronto! Como o Edu pode acelerar sua jornada educacional no IFCE Iventus?',
       actionType: 'NONE',
     };
   }

@@ -34,28 +34,13 @@ export const Logo: React.FC<LogoProps> = ({
 
   return (
     <div className={`flex items-center gap-3 select-none ${className}`}>
-      {/* Official IFCE Emblem: Red dot + Green 'i' stems + Green 'v' polygon */}
       <div className="relative flex items-center justify-center shrink-0">
-        <svg
-          viewBox="0 0 100 100"
-          className={`${getDimensions()} drop-shadow-xs transition-transform`}
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-label="Logo IFCE IV"
-        >
-          {/* Red Accent Dot (topo do 'i') */}
-          <circle cx="28" cy="22" r="14" fill={isLightTone ? '#f87171' : '#dc2626'} />
-
-          {/* Green blocks formando o corpo vertical do 'i' */}
-          <rect x="14" y="44" width="28" height="24" rx="4" fill={isLightTone ? '#34d399' : '#16a34a'} />
-          <rect x="14" y="74" width="28" height="24" rx="4" fill={isLightTone ? '#34d399' : '#16a34a'} />
-
-          {/* Green 'v' estilizado em harmonia visual com o padrão IFCE */}
-          <path
-            d="M 50 44 L 62 44 L 72 82 L 82 44 L 94 44 L 80 98 L 64 98 Z"
-            fill={isLightTone ? '#34d399' : '#16a34a'}
-          />
-        </svg>
+        <img
+          src="/logo-iventus.png"
+          alt="Logo IFCE Iventus"
+          className={`${getDimensions()} object-contain drop-shadow-xs transition-transform`}
+          draggable={false}
+        />
       </div>
 
       {showText && (

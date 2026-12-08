@@ -7,9 +7,11 @@ import {
   Certificado,
   SolicitacaoCertificadoModeracao,
   EventoFeedback,
+  EventoAuditLog,
 } from '../types';
 
 const DEMO_STORAGE_KEY = 'ifce_iventus_demo_v4';
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface StoreData {
   currentUser: Usuario;
@@ -22,6 +24,15 @@ interface StoreData {
   favoritos: number[];
   solicitacoesCertificado: SolicitacaoCertificadoModeracao[];
   feedbacks: EventoFeedback[];
+  logs: EventoAuditLog[];
+}
+
+function isEventoExpired(ev: Evento): boolean {
+  if (ev.status !== 'ENCERRADO' && ev.status !== 'CANCELADO') return false;
+  if (!ev.status_alterado_em) return false;
+  const ts = new Date(ev.status_alterado_em).getTime();
+  if (!Number.isFinite(ts)) return false;
+  return Date.now() - ts >= SEVEN_DAYS_MS;
 }
 
 const EMPTY_USER: Usuario = {
@@ -63,6 +74,7 @@ export class AppStore {
       favoritos: [],
       solicitacoesCertificado: [],
       feedbacks: [],
+      logs: [],
     };
   }
 
@@ -119,10 +131,18 @@ export class AppStore {
   }
 
   public hydrateWorkspace(snapshot: Partial<StoreData>): void {
+    const rawEventos = Array.isArray(snapshot.eventos) ? snapshot.eventos : this.data.eventos;
+    const activeEventos = rawEventos.filter((ev) => !isEventoExpired(ev));
+    const activeEventIds = new Set(activeEventos.map((e) => e.id_evento));
+
+    const rawAtividades = Array.isArray(snapshot.atividades)
+      ? snapshot.atividades
+      : this.data.atividades;
+
     this.data = {
       ...this.data,
-      eventos: Array.isArray(snapshot.eventos) ? snapshot.eventos : this.data.eventos,
-      atividades: Array.isArray(snapshot.atividades) ? snapshot.atividades : this.data.atividades,
+      eventos: activeEventos,
+      atividades: rawAtividades.filter((a) => activeEventIds.has(a.id_evento)),
       inscricoes: Array.isArray(snapshot.inscricoes) ? snapshot.inscricoes : this.data.inscricoes,
       frequencias: Array.isArray(snapshot.frequencias) ? snapshot.frequencias : this.data.frequencias,
       certificados: Array.isArray(snapshot.certificados)
@@ -133,6 +153,7 @@ export class AppStore {
         ? snapshot.solicitacoesCertificado
         : this.data.solicitacoesCertificado,
       feedbacks: Array.isArray(snapshot.feedbacks) ? snapshot.feedbacks : this.data.feedbacks,
+      logs: Array.isArray(snapshot.logs) ? snapshot.logs : this.data.logs,
     };
     this.save();
   }
@@ -172,7 +193,7 @@ export class AppStore {
   }
 
   public getEventos(): Evento[] {
-    return [...this.data.eventos];
+    return this.data.eventos.filter((ev) => !isEventoExpired(ev));
   }
 
   public getAtividades(): Atividade[] {
@@ -201,6 +222,23 @@ export class AppStore {
 
   public getFeedbacks(): EventoFeedback[] {
     return [...this.data.feedbacks];
+  }
+
+  public getLogs(eventoId?: number): EventoAuditLog[] {
+    const list = eventoId
+      ? this.data.logs.filter((l) => l.id_evento === eventoId)
+      : this.data.logs;
+    return [...list].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }
+
+  public setLogsForEvent(eventoId: number, logs: EventoAuditLog[]): void {
+    this.data.logs = [
+      ...logs,
+      ...this.data.logs.filter((l) => l.id_evento !== eventoId),
+    ];
+    this.save();
   }
 
   public upsertFeedbackFromServer(feedback: EventoFeedback): void {
@@ -287,21 +325,41 @@ export class AppStore {
     this.save();
   }
 
-  public upsertEventoFromServer(evento: Evento, atividade?: Atividade): void {
+  public upsertEventoFromServer(
+    evento: Evento,
+    atividadeOrList?: Atividade | Atividade[],
+    logs?: EventoAuditLog[]
+  ): void {
     const idx = this.data.eventos.findIndex((e) => e.id_evento === evento.id_evento);
     if (idx >= 0) {
       this.data.eventos[idx] = { ...this.data.eventos[idx], ...evento };
     } else {
       this.data.eventos.unshift(evento);
     }
-    if (atividade) {
-      const aIdx = this.data.atividades.findIndex((a) => a.id_atividade === atividade.id_atividade);
+
+    if (Array.isArray(atividadeOrList)) {
+      const otherActivities = this.data.atividades.filter(
+        (a) => a.id_evento !== evento.id_evento
+      );
+      this.data.atividades = [...otherActivities, ...atividadeOrList];
+    } else if (atividadeOrList) {
+      const aIdx = this.data.atividades.findIndex(
+        (a) => a.id_atividade === atividadeOrList.id_atividade
+      );
       if (aIdx >= 0) {
-        this.data.atividades[aIdx] = atividade;
+        this.data.atividades[aIdx] = atividadeOrList;
       } else {
-        this.data.atividades.push(atividade);
+        this.data.atividades.push(atividadeOrList);
       }
     }
+
+    if (Array.isArray(logs)) {
+      this.data.logs = [
+        ...logs,
+        ...this.data.logs.filter((l) => l.id_evento !== evento.id_evento),
+      ];
+    }
+
     this.save();
   }
 
@@ -324,6 +382,7 @@ export class AppStore {
       (f) => !removedInscriptionIds.has(f.id_inscricao)
     );
     this.data.feedbacks = this.data.feedbacks.filter((f) => f.id_evento !== id_evento);
+    this.data.logs = this.data.logs.filter((l) => l.id_evento !== id_evento);
     this.data.favoritos = this.data.favoritos.filter((id) => id !== id_evento);
     this.save();
   }
@@ -354,25 +413,41 @@ export class AppStore {
     }
   }
 
-  public updateFrequenciaFromServer(freq: Frequencia): void {
-    const idx = this.data.frequencias.findIndex((f) => f.id_inscricao === freq.id_inscricao);
+  public updateFrequenciaFromServer(freq: Frequencia, log?: EventoAuditLog): void {
+    const targetAct = freq.id_atividade ?? 0;
+    const idx = this.data.frequencias.findIndex(
+      (f) => f.id_inscricao === freq.id_inscricao && (f.id_atividade ?? 0) === targetAct
+    );
     if (idx >= 0) {
       this.data.frequencias[idx] = freq;
     } else {
       this.data.frequencias.push(freq);
     }
+    if (log) {
+      this.data.logs.unshift(log);
+    }
     this.save();
   }
 
-  public isPresente(id_inscricao: number): boolean {
-    const freq = this.data.frequencias.find((f) => f.id_inscricao === id_inscricao);
-    return Boolean(freq && freq.presente);
+  public isPresente(id_inscricao: number, id_atividade?: number): boolean {
+    if (id_atividade !== undefined) {
+      const freq = this.data.frequencias.find(
+        (f) => f.id_inscricao === id_inscricao && (f.id_atividade ?? 0) === id_atividade
+      );
+      return Boolean(freq && (freq.status_presenca === 'P' || freq.presente));
+    }
+    return this.data.frequencias.some(
+      (f) => f.id_inscricao === id_inscricao && (f.status_presenca === 'P' || f.presente)
+    );
   }
 
-  public addCertificadoFromServer(cert: Certificado): void {
+  public addCertificadoFromServer(cert: Certificado, log?: EventoAuditLog): void {
     const exists = this.data.certificados.some((c) => c.id_certificado === cert.id_certificado);
     if (!exists) {
       this.data.certificados.unshift(cert);
+    }
+    if (log) {
+      this.data.logs.unshift(log);
     }
     this.save();
   }
@@ -396,3 +471,4 @@ export class AppStore {
 }
 
 export const store = new AppStore();
+

@@ -10,6 +10,7 @@ import {
   inMemoryCertificates,
   inMemoryFavorites,
   inMemoryFeedbacks,
+  inMemoryEventLogs,
   inMemoryUsers,
 } from '../lib/db.js';
 import { sanitizeImageUrlOrDataUri } from './http.js';
@@ -18,11 +19,13 @@ import {
   CategoriaEvento,
   Certificado,
   Evento,
+  EventoAuditLog,
   EventoFeedback,
   Frequencia,
   Inscricao,
   SolicitacaoCertificadoModeracao,
   StatusEvento,
+  StatusPresenca,
   Usuario,
 } from '../types/index.js';
 import {
@@ -33,6 +36,55 @@ import {
 import { inferEventType, normalizeEventTypeValue } from '../utils/eventThemes.js';
 
 type ModalidadeEvento = 'Presencial' | 'Online';
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface SubatividadeInput {
+  id_atividade?: number;
+  titulo: string;
+  dia?: string;
+  horario?: string;
+  conta_percentual?: boolean;
+}
+
+function parseCoOrganizerIds(raw: unknown, ownerId?: number): number[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      list = [];
+    }
+  }
+  const unique = new Set<number>();
+  for (const item of list) {
+    const id = Number(item);
+    if (Number.isInteger(id) && id > 0 && id !== ownerId) {
+      unique.add(id);
+    }
+  }
+  return Array.from(unique);
+}
+
+function canManageEvento(
+  user: Omit<Usuario, 'senha_hash'>,
+  ev: { id_organizador: number | string; co_organizadores_ids?: unknown }
+): boolean {
+  if (user.perfil === 'ADMINISTRADOR') return true;
+  const ownerId = Number(ev.id_organizador);
+  if (ownerId === user.id_usuario) return true;
+  const coIds = parseCoOrganizerIds(ev.co_organizadores_ids, ownerId);
+  return coIds.includes(user.id_usuario);
+}
+
+function normalizeStatusPresenca(rawStatus: unknown, fallbackPresente?: unknown): StatusPresenca {
+  if (rawStatus === 'P' || rawStatus === 'F' || rawStatus === 'J') return rawStatus;
+  if (typeof fallbackPresente === 'boolean') return fallbackPresente ? 'P' : 'F';
+  return 'F';
+}
 
 function toCertificado(row: any): Certificado {
   return {
@@ -53,6 +105,192 @@ function toCertificado(row: any): Certificado {
   };
 }
 
+function toAuditLog(row: any): EventoAuditLog {
+  return {
+    id_log: Number(row.id_log),
+    id_evento: Number(row.id_evento),
+    autor_id: row.autor_id ? Number(row.autor_id) : null,
+    autor_nome: row.autor_nome || 'Sistema',
+    acao: row.acao,
+    detalhes: row.detalhes ?? null,
+    created_at: row.created_at,
+  };
+}
+
+function removeInMemoryEventCascade(eventoId: number): void {
+  const idx = inMemoryEvents.findIndex((e) => e.id_evento === eventoId);
+  if (idx !== -1) inMemoryEvents.splice(idx, 1);
+
+  const removedActivityIds = new Set(
+    inMemoryActivities.filter((a) => a.id_evento === eventoId).map((a) => a.id_atividade)
+  );
+  for (let i = inMemoryActivities.length - 1; i >= 0; i--) {
+    if (inMemoryActivities[i].id_evento === eventoId) {
+      inMemoryActivities.splice(i, 1);
+    }
+  }
+
+  const removedInscriptionIds = new Set(
+    inMemoryInscriptions
+      .filter((ins) => ins.id_evento === eventoId || removedActivityIds.has(ins.id_atividade))
+      .map((ins) => ins.id_inscricao)
+  );
+  for (let i = inMemoryInscriptions.length - 1; i >= 0; i--) {
+    if (removedInscriptionIds.has(inMemoryInscriptions[i].id_inscricao)) {
+      inMemoryInscriptions.splice(i, 1);
+    }
+  }
+
+  for (let i = inMemoryAttendances.length - 1; i >= 0; i--) {
+    if (
+      removedInscriptionIds.has(inMemoryAttendances[i].id_inscricao) ||
+      (inMemoryAttendances[i].id_atividade && removedActivityIds.has(inMemoryAttendances[i].id_atividade!))
+    ) {
+      inMemoryAttendances.splice(i, 1);
+    }
+  }
+
+  for (let i = inMemoryFeedbacks.length - 1; i >= 0; i--) {
+    if (inMemoryFeedbacks[i].id_evento === eventoId) {
+      inMemoryFeedbacks.splice(i, 1);
+    }
+  }
+
+  for (let i = inMemoryEventLogs.length - 1; i >= 0; i--) {
+    if (inMemoryEventLogs[i].id_evento === eventoId) {
+      inMemoryEventLogs.splice(i, 1);
+    }
+  }
+
+  inMemoryFavorites.forEach((favs, uid) => {
+    inMemoryFavorites.set(
+      uid,
+      favs.filter((id) => id !== eventoId)
+    );
+  });
+}
+
+export async function purgeExpiredClosedEvents(): Promise<void> {
+  if (isConfiguredWithRealDatabase) {
+    await query(
+      `DELETE FROM evento
+       WHERE status IN ('ENCERRADO', 'CANCELADO')
+         AND status_alterado_em IS NOT NULL
+         AND status_alterado_em <= (CURRENT_TIMESTAMP - INTERVAL '7 days')`
+    );
+    return;
+  }
+
+  const now = Date.now();
+  const expiredIds = inMemoryEvents
+    .filter((ev) => {
+      if (ev.status !== 'ENCERRADO' && ev.status !== 'CANCELADO') return false;
+      if (!ev.status_alterado_em) return false;
+      const ts = new Date(ev.status_alterado_em).getTime();
+      return Number.isFinite(ts) && now - ts >= SEVEN_DAYS_MS;
+    })
+    .map((ev) => ev.id_evento);
+
+  for (const id of expiredIds) {
+    removeInMemoryEventCascade(id);
+  }
+}
+
+async function appendEventLog(params: {
+  id_evento: number;
+  autor_id?: number | null;
+  autor_nome: string;
+  acao: string;
+  detalhes?: string | null;
+}): Promise<EventoAuditLog> {
+  if (isConfiguredWithRealDatabase) {
+    const res = await query(
+      `INSERT INTO evento_log (id_evento, autor_id, autor_nome, acao, detalhes)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id_log, id_evento, autor_id, autor_nome, acao, detalhes, created_at::text AS created_at`,
+      [
+        params.id_evento,
+        params.autor_id || null,
+        params.autor_nome.slice(0, 120),
+        params.acao.slice(0, 80),
+        params.detalhes || null,
+      ]
+    );
+    return toAuditLog(res.rows[0]);
+  }
+
+  const nextId =
+    inMemoryEventLogs.length > 0 ? Math.max(...inMemoryEventLogs.map((l) => l.id_log)) + 1 : 1;
+  const created: EventoAuditLog = {
+    id_log: nextId,
+    id_evento: params.id_evento,
+    autor_id: params.autor_id ?? null,
+    autor_nome: params.autor_nome,
+    acao: params.acao,
+    detalhes: params.detalhes ?? null,
+    created_at: new Date().toISOString(),
+  };
+  inMemoryEventLogs.unshift(created);
+  return created;
+}
+
+export async function getEventLogs(
+  staffUser: Omit<Usuario, 'senha_hash'>,
+  eventoId: number
+): Promise<EventoAuditLog[]> {
+  await ensurePostgresSchema();
+  await purgeExpiredClosedEvents();
+
+  if (isConfiguredWithRealDatabase) {
+    const evRes = await query(
+      `SELECT id_evento, id_organizador, co_organizadores_ids FROM evento WHERE id_evento = $1 LIMIT 1`,
+      [eventoId]
+    );
+    if (evRes.rows.length === 0) {
+      const err = new Error('Evento não encontrado.');
+      (err as any).statusCode = 404;
+      throw err;
+    }
+    if (!canManageEvento(staffUser, evRes.rows[0])) {
+      const err = new Error('Sem permissão para visualizar logs deste evento.');
+      (err as any).statusCode = 403;
+      throw err;
+    }
+    const res = await query(
+      `SELECT id_log, id_evento, autor_id, autor_nome, acao, detalhes, created_at::text AS created_at
+       FROM evento_log
+       WHERE id_evento = $1
+       ORDER BY created_at DESC, id_log DESC
+       LIMIT 150`,
+      [eventoId]
+    );
+    return res.rows.map(toAuditLog);
+  }
+
+  const ev = inMemoryEvents.find((e) => e.id_evento === eventoId);
+  if (!ev) {
+    const err = new Error('Evento não encontrado.');
+    (err as any).statusCode = 404;
+    throw err;
+  }
+  if (!canManageEvento(staffUser, ev)) {
+    const err = new Error('Sem permissão para visualizar logs deste evento.');
+    (err as any).statusCode = 403;
+    throw err;
+  }
+  return inMemoryEventLogs
+    .filter((l) => l.id_evento === eventoId)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .map((l) => ({ ...l }));
+}
+
+function hydrateCoOrganizerNames(
+  coIds: number[],
+  userNameMap: Map<number, string>
+): string[] {
+  return coIds.map((id) => userNameMap.get(id)).filter((n): n is string => Boolean(n));
+}
+
 export interface WorkspaceSnapshot {
   eventos: Evento[];
   atividades: Atividade[];
@@ -62,19 +300,27 @@ export interface WorkspaceSnapshot {
   favoritos: number[];
   solicitacoesCertificado: SolicitacaoCertificadoModeracao[];
   feedbacks: EventoFeedback[];
+  logs: EventoAuditLog[];
 }
 
 export async function getWorkspaceDataForUser(
   user: Omit<Usuario, 'senha_hash'>
 ): Promise<WorkspaceSnapshot> {
   await ensurePostgresSchema();
+  await purgeExpiredClosedEvents();
 
   if (isConfiguredWithRealDatabase) {
+    const staffNamesRes = await query<{ id_usuario: number; nome: string }>(
+      `SELECT id_usuario, nome FROM usuario WHERE perfil IN ('PROFESSOR', 'ADMINISTRADOR')`
+    );
+    const staffNameMap = new Map(staffNamesRes.rows.map((r) => [Number(r.id_usuario), r.nome]));
+
     const eventsRes = await query(
       `SELECT
          e.id_evento,
          e.id_organizador,
          COALESCE(u.nome, 'Coordenação IFCE') AS organizador_nome,
+         e.co_organizadores_ids,
          e.titulo,
          COALESCE(e.descricao, '') AS descricao,
          e.banner_url,
@@ -83,6 +329,9 @@ export async function getWorkspaceDataForUser(
          e.inicio_inscricoes::text AS inicio_inscricoes,
          e.fim_inscricoes::text AS fim_inscricoes,
          e.status,
+         e.status_alterado_em::text AS status_alterado_em,
+         COALESCE(e.emite_certificado, TRUE) AS emite_certificado,
+         COALESCE(e.percentual_minimo_presenca, 75) AS percentual_minimo_presenca,
          e.local,
          e.modalidade,
          e.categoria,
@@ -114,6 +363,9 @@ export async function getWorkspaceDataForUser(
          a.titulo,
          a.descricao,
          a.tipo,
+         a.dia,
+         a.horario,
+         COALESCE(a.conta_percentual, TRUE) AS conta_percentual,
          a.data_hora_inicio::text AS data_hora_inicio,
          a.data_hora_fim::text AS data_hora_fim,
          a.local,
@@ -145,20 +397,29 @@ export async function getWorkspaceDataForUser(
          e.local AS evento_local,
          e.modalidade AS evento_modalidade,
          COALESCE(e.data_formatada, e.data_inicio::text) AS evento_data,
-         f.presente AS presente,
-         f.data_registro::text AS frequencia_registrada_em
+         lat.presente AS presente,
+         lat.status_presenca AS status_presenca,
+         lat.data_registro::text AS frequencia_registrada_em
        FROM inscricao i
        JOIN usuario u ON u.id_usuario = i.id_usuario
        JOIN atividade a ON a.id_atividade = i.id_atividade
        JOIN evento e ON e.id_evento = a.id_evento
-       LEFT JOIN frequencia f ON f.id_inscricao = i.id_inscricao
+       LEFT JOIN LATERAL (
+         SELECT f.presente, f.status_presenca, f.data_registro
+         FROM frequencia f
+         WHERE f.id_inscricao = i.id_inscricao
+         ORDER BY CASE WHEN f.status_presenca = 'P' THEN 0 ELSE 1 END, f.data_registro DESC
+         LIMIT 1
+       ) lat ON TRUE
        WHERE ($1::boolean = TRUE OR i.id_usuario = $2)
        ORDER BY i.data_inscricao DESC`,
       [isStaff, user.id_usuario]
     );
 
     const freqRes = await query(
-      `SELECT f.id_frequencia, f.id_inscricao, f.presente, f.data_registro::text AS data_registro
+      `SELECT f.id_frequencia, f.id_inscricao, COALESCE(f.id_atividade, i.id_atividade) AS id_atividade,
+              f.presente, COALESCE(f.status_presenca, CASE WHEN f.presente THEN 'P' ELSE 'F' END) AS status_presenca,
+              f.data_registro::text AS data_registro
        FROM frequencia f
        JOIN inscricao i ON i.id_inscricao = f.id_inscricao
        WHERE ($1::boolean = TRUE OR i.id_usuario = $2)`,
@@ -209,10 +470,33 @@ export async function getWorkspaceDataForUser(
        FROM feedback_evento fb
        LEFT JOIN evento e ON e.id_evento = fb.id_evento
        LEFT JOIN usuario u ON u.id_usuario = fb.id_usuario
-       WHERE ($1::boolean = TRUE OR fb.id_usuario = $2 OR e.id_organizador = $2)
+       WHERE (
+         $1::boolean = TRUE
+         OR fb.id_usuario = $2
+         OR e.id_organizador = $2
+         OR COALESCE(e.co_organizadores_ids, '[]'::jsonb) @> to_jsonb($2::int)
+       )
        ORDER BY fb.created_at DESC`,
       [isAdmin, user.id_usuario]
     );
+
+    let logs: EventoAuditLog[] = [];
+    if (isStaff) {
+      const logsRes = await query(
+        `SELECT l.id_log, l.id_evento, l.autor_id, l.autor_nome, l.acao, l.detalhes, l.created_at::text AS created_at
+         FROM evento_log l
+         JOIN evento e ON e.id_evento = l.id_evento
+         WHERE (
+           $1::boolean = TRUE
+           OR e.id_organizador = $2
+           OR COALESCE(e.co_organizadores_ids, '[]'::jsonb) @> to_jsonb($2::int)
+         )
+         ORDER BY l.created_at DESC, l.id_log DESC
+         LIMIT 300`,
+        [isAdmin, user.id_usuario]
+      );
+      logs = logsRes.rows.map(toAuditLog);
+    }
 
     const allCerts: Certificado[] = certRes.rows.map(toCertificado);
 
@@ -226,25 +510,37 @@ export async function getWorkspaceDataForUser(
     }));
 
     return {
-      eventos: eventsRes.rows.map((r) => ({
-        ...r,
-        id_evento: Number(r.id_evento),
-        id_organizador: Number(r.id_organizador),
-        categoria: inferEventCategory({ categoria: r.categoria, titulo: r.titulo, descricao: r.descricao }),
-        tipo_evento: inferEventType({
-          tipo_evento: r.tipo_evento,
-          categoria: r.categoria,
-          titulo: r.titulo,
-          descricao: r.descricao,
-        }),
-        carga_horaria: Number(r.carga_horaria || 20),
-        limite_vagas: Number(r.limite_vagas || 100),
-        inscritos_count: Number(r.inscritos_count || 0),
-      })),
+      eventos: eventsRes.rows.map((r) => {
+        const ownerId = Number(r.id_organizador);
+        const coIds = parseCoOrganizerIds(r.co_organizadores_ids, ownerId);
+        return {
+          ...r,
+          id_evento: Number(r.id_evento),
+          id_organizador: ownerId,
+          co_organizadores_ids: coIds,
+          co_organizadores_nomes: hydrateCoOrganizerNames(coIds, staffNameMap),
+          status_alterado_em: r.status_alterado_em ?? null,
+          emite_certificado: r.emite_certificado !== false,
+          percentual_minimo_presenca: Number(r.percentual_minimo_presenca ?? 75),
+          categoria: inferEventCategory({ categoria: r.categoria, titulo: r.titulo, descricao: r.descricao }),
+          tipo_evento: inferEventType({
+            tipo_evento: r.tipo_evento,
+            categoria: r.categoria,
+            titulo: r.titulo,
+            descricao: r.descricao,
+          }),
+          carga_horaria: Number(r.carga_horaria || 20),
+          limite_vagas: Number(r.limite_vagas || 100),
+          inscritos_count: Number(r.inscritos_count || 0),
+        };
+      }),
       atividades: activitiesRes.rows.map((r) => ({
         ...r,
         id_atividade: Number(r.id_atividade),
         id_evento: Number(r.id_evento),
+        dia: r.dia ?? undefined,
+        horario: r.horario ?? undefined,
+        conta_percentual: r.conta_percentual !== false,
         limite_vagas: Number(r.limite_vagas),
         vagas_ocupadas: Number(r.vagas_ocupadas || 0),
         carga_horaria: Number(r.carga_horaria || 20),
@@ -256,12 +552,18 @@ export async function getWorkspaceDataForUser(
         id_atividade: Number(r.id_atividade),
         evento_id: Number(r.evento_id),
         presente: r.presente === null || r.presente === undefined ? null : Boolean(r.presente),
+        status_presenca:
+          r.status_presenca === 'P' || r.status_presenca === 'F' || r.status_presenca === 'J'
+            ? r.status_presenca
+            : null,
       })),
       frequencias: freqRes.rows.map((r) => ({
-        ...r,
         id_frequencia: Number(r.id_frequencia),
         id_inscricao: Number(r.id_inscricao),
+        id_atividade: r.id_atividade ? Number(r.id_atividade) : undefined,
         presente: Boolean(r.presente),
+        status_presenca: normalizeStatusPresenca(r.status_presenca, r.presente),
+        data_registro: r.data_registro,
       })),
       certificados: allCerts.filter((c) => c.status_aprovacao === 'APROVADO'),
       favoritos: favRes.rows.map((r) => Number(r.id_evento)),
@@ -279,19 +581,35 @@ export async function getWorkspaceDataForUser(
         usuario_nome: r.usuario_nome || undefined,
         usuario_email: r.usuario_email || undefined,
       })),
+      logs,
     };
   }
 
   // Non-production preview fallback
-  const eventos: Evento[] = inMemoryEvents.map((e) => ({
-    ...e,
-    inscritos_count: inMemoryInscriptions.filter(
-      (i) => i.id_evento === e.id_evento && i.status === 'CONFIRMADA'
-    ).length,
-  }));
+  const staffNameMap = new Map(
+    inMemoryUsers
+      .filter((u) => u.perfil === 'PROFESSOR' || u.perfil === 'ADMINISTRADOR')
+      .map((u) => [u.id_usuario, u.nome])
+  );
+
+  const eventos: Evento[] = inMemoryEvents.map((e) => {
+    const coIds = parseCoOrganizerIds(e.co_organizadores_ids, e.id_organizador);
+    return {
+      ...e,
+      co_organizadores_ids: coIds,
+      co_organizadores_nomes: hydrateCoOrganizerNames(coIds, staffNameMap),
+      status_alterado_em: e.status_alterado_em ?? null,
+      emite_certificado: e.emite_certificado !== false,
+      percentual_minimo_presenca: e.percentual_minimo_presenca ?? 75,
+      inscritos_count: inMemoryInscriptions.filter(
+        (i) => i.id_evento === e.id_evento && i.status === 'CONFIRMADA'
+      ).length,
+    };
+  });
 
   const atividades: Atividade[] = inMemoryActivities.map((a) => ({
     ...a,
+    conta_percentual: a.conta_percentual !== false,
     vagas_ocupadas: inMemoryInscriptions.filter(
       (i) => i.id_atividade === a.id_atividade && i.status === 'CONFIRMADA'
     ).length,
@@ -304,7 +622,8 @@ export async function getWorkspaceDataForUser(
       const u = inMemoryUsers.find((usr) => usr.id_usuario === i.id_usuario);
       const ev = inMemoryEvents.find((evt) => evt.id_evento === i.id_evento);
       const act = inMemoryActivities.find((a) => a.id_atividade === i.id_atividade);
-      const freq = inMemoryAttendances.find((f) => f.id_inscricao === i.id_inscricao);
+      const freqs = inMemoryAttendances.filter((f) => f.id_inscricao === i.id_inscricao);
+      const presentFreq = freqs.find((f) => f.status_presenca === 'P' || f.presente) || freqs[0];
       return {
         id_inscricao: i.id_inscricao,
         id_usuario: i.id_usuario,
@@ -321,8 +640,11 @@ export async function getWorkspaceDataForUser(
         evento_local: ev?.local,
         evento_modalidade: ev?.modalidade,
         evento_data: ev?.data_formatada || ev?.data_inicio,
-        presente: freq ? freq.presente : null,
-        frequencia_registrada_em: freq ? freq.data_registro : null,
+        presente: presentFreq ? Boolean(presentFreq.presente) : null,
+        status_presenca: presentFreq
+          ? normalizeStatusPresenca(presentFreq.status_presenca, presentFreq.presente)
+          : null,
+        frequencia_registrada_em: presentFreq ? presentFreq.data_registro : null,
       };
     });
 
@@ -344,7 +666,7 @@ export async function getWorkspaceDataForUser(
       if (user.perfil === 'ADMINISTRADOR') return true;
       if (fb.id_usuario === user.id_usuario) return true;
       const ev = inMemoryEvents.find((evt) => evt.id_evento === fb.id_evento);
-      return ev?.id_organizador === user.id_usuario;
+      return ev ? canManageEvento(user, ev) : false;
     })
     .map((fb) => {
       const ev = inMemoryEvents.find((evt) => evt.id_evento === fb.id_evento);
@@ -357,6 +679,16 @@ export async function getWorkspaceDataForUser(
         usuario_email: author?.email,
       };
     });
+
+  const logs: EventoAuditLog[] = isStaff
+    ? inMemoryEventLogs
+        .filter((l) => {
+          if (user.perfil === 'ADMINISTRADOR') return true;
+          const ev = inMemoryEvents.find((e) => e.id_evento === l.id_evento);
+          return ev ? canManageEvento(user, ev) : false;
+        })
+        .map((l) => ({ ...l }))
+    : [];
 
   return {
     eventos: eventos.map((e) => ({
@@ -371,11 +703,19 @@ export async function getWorkspaceDataForUser(
     })),
     atividades,
     inscricoes,
-    frequencias: inMemoryAttendances.map((f) => ({ ...f })),
+    frequencias: inMemoryAttendances.map((f) => ({
+      id_frequencia: f.id_frequencia,
+      id_inscricao: f.id_inscricao,
+      id_atividade: f.id_atividade,
+      presente: f.presente,
+      status_presenca: normalizeStatusPresenca(f.status_presenca, f.presente),
+      data_registro: f.data_registro,
+    })),
     certificados,
     favoritos: inMemoryFavorites.get(user.id_usuario) || [],
     solicitacoesCertificado,
     feedbacks: demoFeedbacks,
+    logs,
   };
 }
 
@@ -398,8 +738,17 @@ export async function createEvent(
     limite_vagas?: number | null;
     data_formatada?: string;
     horario_formatado?: string;
+    co_organizadores_ids?: number[];
+    emite_certificado?: boolean;
+    percentual_minimo_presenca?: number;
+    subatividades?: SubatividadeInput[];
   }
-): Promise<{ evento: Evento; atividade: Atividade }> {
+): Promise<{
+  evento: Evento;
+  atividade: Atividade;
+  atividades: Atividade[];
+  logs: EventoAuditLog[];
+}> {
   await ensurePostgresSchema();
 
   const titulo = input.titulo ? input.titulo.trim() : '';
@@ -416,6 +765,8 @@ export async function createEvent(
     input.status && ['RASCUNHO', 'PUBLICADO', 'ENCERRADO', 'CANCELADO'].includes(input.status)
       ? input.status
       : 'PUBLICADO';
+  const statusAlteradoEm =
+    status === 'ENCERRADO' || status === 'CANCELADO' ? new Date().toISOString() : null;
   const modalidade: ModalidadeEvento = input.modalidade === 'Online' ? 'Online' : 'Presencial';
   const descricao =
     input.descricao?.trim() || 'Descrição oficial do evento acadêmico no IFCE.';
@@ -441,17 +792,48 @@ export async function createEvent(
   const fimInsc = input.fim_inscricoes || dataInicio;
   const dataFormatada = input.data_formatada?.trim() || 'A definir';
   const horarioFormatado = input.horario_formatado?.trim() || '08:00h - 18:00h';
+  const coOrganizadoresIds = parseCoOrganizerIds(input.co_organizadores_ids, user.id_usuario);
+  const emiteCertificado = input.emite_certificado !== false;
+  const rawMinPercent = Number(input.percentual_minimo_presenca);
+  const percentualMinimoPresenca = Number.isFinite(rawMinPercent)
+    ? Math.max(0, Math.min(100, Math.round(rawMinPercent)))
+    : 75;
+
+  const cleanSubatividades = Array.isArray(input.subatividades)
+    ? input.subatividades
+        .map((s) => ({
+          titulo: String(s?.titulo || '').trim(),
+          dia: String(s?.dia || '').trim() || dataFormatada,
+          horario: String(s?.horario || '').trim() || horarioFormatado,
+          conta_percentual: s?.conta_percentual !== false,
+        }))
+        .filter((s) => s.titulo.length >= 2)
+    : [];
+
+  const subatividadesToInsert =
+    cleanSubatividades.length > 0
+      ? cleanSubatividades
+      : [
+          {
+            titulo: `Sessão Principal - ${titulo}`,
+            dia: dataFormatada,
+            horario: horarioFormatado,
+            conta_percentual: true,
+          },
+        ];
 
   if (isConfiguredWithRealDatabase) {
     const evRes = await query(
       `INSERT INTO evento (
-        id_organizador, titulo, descricao, banner_url,
+        id_organizador, co_organizadores_ids, titulo, descricao, banner_url,
         data_inicio, data_fim, inicio_inscricoes, fim_inscricoes,
-        local, modalidade, status, categoria, tipo_evento, carga_horaria, limite_vagas, horario_formatado, data_formatada
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+        local, modalidade, status, status_alterado_em, emite_certificado, percentual_minimo_presenca,
+        categoria, tipo_evento, carga_horaria, limite_vagas, horario_formatado, data_formatada
+      ) VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
       RETURNING *`,
       [
         user.id_usuario,
+        JSON.stringify(coOrganizadoresIds),
         titulo,
         descricao,
         sanitizedBanner,
@@ -462,6 +844,9 @@ export async function createEvent(
         local,
         modalidade,
         status,
+        statusAlteradoEm,
+        emiteCertificado,
+        percentualMinimoPresenca,
         categoria,
         tipoEvento,
         cargaHoraria,
@@ -472,24 +857,58 @@ export async function createEvent(
     );
     const createdEv = evRes.rows[0];
 
-    const actRes = await query(
-      `INSERT INTO atividade (
-        id_evento, titulo, descricao, tipo, data_hora_inicio, data_hora_fim, local, limite_vagas, carga_horaria
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-      RETURNING *`,
-      [
-        createdEv.id_evento,
-        `Sessão Principal - ${titulo}`,
-        descricao,
-        tipoEvento,
-        dataInicio,
-        dataFim,
-        local,
-        limiteVagas,
-        cargaHoraria,
-      ]
+    const createdActivities: Atividade[] = [];
+    for (const sub of subatividadesToInsert) {
+      const actRes = await query(
+        `INSERT INTO atividade (
+          id_evento, titulo, descricao, tipo, dia, horario, conta_percentual,
+          data_hora_inicio, data_hora_fim, local, limite_vagas, carga_horaria
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        RETURNING *`,
+        [
+          createdEv.id_evento,
+          sub.titulo,
+          descricao,
+          tipoEvento,
+          sub.dia,
+          sub.horario,
+          sub.conta_percentual,
+          dataInicio,
+          dataFim,
+          local,
+          limiteVagas,
+          Math.max(1, Math.round(cargaHoraria / subatividadesToInsert.length)),
+        ]
+      );
+      const a = actRes.rows[0];
+      createdActivities.push({
+        ...a,
+        id_atividade: Number(a.id_atividade),
+        id_evento: Number(a.id_evento),
+        dia: a.dia ?? undefined,
+        horario: a.horario ?? undefined,
+        conta_percentual: a.conta_percentual !== false,
+        carga_horaria: Number(a.carga_horaria || cargaHoraria),
+        limite_vagas: Number(a.limite_vagas || limiteVagas),
+        vagas_ocupadas: 0,
+      });
+    }
+
+    const staffRes = await query<{ id_usuario: number; nome: string }>(
+      `SELECT id_usuario, nome FROM usuario WHERE id_usuario = ANY($1::int[])`,
+      [coOrganizadoresIds]
     );
-    const createdAct = actRes.rows[0];
+    const nameMap = new Map(staffRes.rows.map((r) => [Number(r.id_usuario), r.nome]));
+
+    const logEntry = await appendEventLog({
+      id_evento: Number(createdEv.id_evento),
+      autor_id: user.id_usuario,
+      autor_nome: user.nome,
+      acao: 'Evento Criado',
+      detalhes: `Status ${status} · ${createdActivities.length} subatividade(s)${
+        coOrganizadoresIds.length > 0 ? ` · ${coOrganizadoresIds.length} co-organizador(es)` : ''
+      }.`,
+    });
 
     return {
       evento: {
@@ -497,26 +916,26 @@ export async function createEvent(
         id_evento: Number(createdEv.id_evento),
         id_organizador: Number(createdEv.id_organizador),
         organizador_nome: user.nome,
+        co_organizadores_ids: coOrganizadoresIds,
+        co_organizadores_nomes: hydrateCoOrganizerNames(coOrganizadoresIds, nameMap),
+        status_alterado_em: createdEv.status_alterado_em ?? statusAlteradoEm,
+        emite_certificado: emiteCertificado,
+        percentual_minimo_presenca: percentualMinimoPresenca,
         categoria,
         tipo_evento: tipoEvento,
         carga_horaria: Number(createdEv.carga_horaria || cargaHoraria),
         limite_vagas: Number(createdEv.limite_vagas || limiteVagas),
         inscritos_count: 0,
       },
-      atividade: {
-        ...createdAct,
-        id_atividade: Number(createdAct.id_atividade),
-        id_evento: Number(createdAct.id_evento),
-        carga_horaria: Number(createdAct.carga_horaria || cargaHoraria),
-        limite_vagas: Number(createdAct.limite_vagas || limiteVagas),
-        vagas_ocupadas: 0,
-      },
+      atividade: createdActivities[0],
+      atividades: createdActivities,
+      logs: [logEntry],
     };
   }
 
   const nextEvId =
     inMemoryEvents.length > 0 ? Math.max(...inMemoryEvents.map((e) => e.id_evento)) + 1 : 1;
-  const nextActId =
+  let nextActId =
     inMemoryActivities.length > 0
       ? Math.max(...inMemoryActivities.map((a) => a.id_atividade)) + 1
       : 1;
@@ -525,6 +944,7 @@ export async function createEvent(
     id_evento: nextEvId,
     id_organizador: user.id_usuario,
     organizador_nome: user.nome,
+    co_organizadores_ids: coOrganizadoresIds,
     titulo,
     descricao,
     banner_url: sanitizedBanner,
@@ -535,6 +955,9 @@ export async function createEvent(
     local,
     modalidade,
     status,
+    status_alterado_em: statusAlteradoEm,
+    emite_certificado: emiteCertificado,
+    percentual_minimo_presenca: percentualMinimoPresenca,
     categoria,
     tipo_evento: tipoEvento,
     carga_horaria: cargaHoraria,
@@ -545,24 +968,47 @@ export async function createEvent(
   };
   inMemoryEvents.unshift(newEvent);
 
-  const newActivity = {
-    id_atividade: nextActId,
+  const createdActivities: Atividade[] = subatividadesToInsert.map((sub) => {
+    const act = {
+      id_atividade: nextActId++,
+      id_evento: nextEvId,
+      titulo: sub.titulo,
+      descricao,
+      tipo: tipoEvento,
+      dia: sub.dia,
+      horario: sub.horario,
+      conta_percentual: sub.conta_percentual,
+      data_hora_inicio: dataInicio,
+      data_hora_fim: dataFim,
+      local,
+      limite_vagas: limiteVagas,
+      carga_horaria: Math.max(1, Math.round(cargaHoraria / subatividadesToInsert.length)),
+      created_at: new Date().toISOString(),
+    };
+    inMemoryActivities.push(act);
+    return { ...act, vagas_ocupadas: 0 };
+  });
+
+  const nameMap = new Map(inMemoryUsers.map((u) => [u.id_usuario, u.nome]));
+  const logEntry = await appendEventLog({
     id_evento: nextEvId,
-    titulo: `Sessão Principal - ${titulo}`,
-    descricao,
-    tipo: tipoEvento,
-    data_hora_inicio: dataInicio,
-    data_hora_fim: dataFim,
-    local,
-    limite_vagas: limiteVagas,
-    carga_horaria: cargaHoraria,
-    created_at: new Date().toISOString(),
-  };
-  inMemoryActivities.push(newActivity);
+    autor_id: user.id_usuario,
+    autor_nome: user.nome,
+    acao: 'Evento Criado',
+    detalhes: `Status ${status} · ${createdActivities.length} subatividade(s)${
+      coOrganizadoresIds.length > 0 ? ` · ${coOrganizadoresIds.length} co-organizador(es)` : ''
+    }.`,
+  });
 
   return {
-    evento: { ...newEvent, inscritos_count: 0 },
-    atividade: { ...newActivity, vagas_ocupadas: 0 },
+    evento: {
+      ...newEvent,
+      co_organizadores_nomes: hydrateCoOrganizerNames(coOrganizadoresIds, nameMap),
+      inscritos_count: 0,
+    },
+    atividade: createdActivities[0],
+    atividades: createdActivities,
+    logs: [logEntry],
   };
 }
 
@@ -582,9 +1028,14 @@ export async function updateEvent(
     tipo_evento: string | null;
     carga_horaria: number;
     limite_vagas: number | null;
+    co_organizadores_ids: number[];
+    emite_certificado: boolean;
+    percentual_minimo_presenca: number;
+    subatividades: SubatividadeInput[];
   }>
-): Promise<Evento> {
+): Promise<{ evento: Evento; atividades: Atividade[]; logs: EventoAuditLog[] }> {
   await ensurePostgresSchema();
+  await purgeExpiredClosedEvents();
 
   const sanitizedBanner =
     updates.banner_url !== undefined ? sanitizeImageUrlOrDataUri(updates.banner_url) : undefined;
@@ -608,16 +1059,45 @@ export async function updateEvent(
     }
     const existing = existingRes.rows[0];
 
-    if (user.perfil !== 'ADMINISTRADOR' && Number(existing.id_organizador) !== user.id_usuario) {
-      const err = new Error('Você só pode editar eventos criados por você.');
+    if (!canManageEvento(user, existing)) {
+      const err = new Error('Você só pode editar eventos criados ou co-organizados por você.');
       (err as any).statusCode = 403;
       throw err;
     }
 
-    const nextStatus =
+    const ownerId = Number(existing.id_organizador);
+    const prevStatus: StatusEvento = existing.status;
+    const nextStatus: StatusEvento =
       updates.status && ['RASCUNHO', 'PUBLICADO', 'ENCERRADO', 'CANCELADO'].includes(updates.status)
         ? updates.status
         : existing.status;
+
+    let nextStatusAlteradoEm: string | null = existing.status_alterado_em || null;
+    if (nextStatus !== prevStatus) {
+      if (nextStatus === 'ENCERRADO' || nextStatus === 'CANCELADO') {
+        nextStatusAlteradoEm = new Date().toISOString();
+      } else {
+        nextStatusAlteradoEm = null;
+      }
+    } else if ((nextStatus === 'ENCERRADO' || nextStatus === 'CANCELADO') && !nextStatusAlteradoEm) {
+      nextStatusAlteradoEm = new Date().toISOString();
+    }
+
+    const prevCoIds = parseCoOrganizerIds(existing.co_organizadores_ids, ownerId);
+    const nextCoIds =
+      updates.co_organizadores_ids !== undefined
+        ? parseCoOrganizerIds(updates.co_organizadores_ids, ownerId)
+        : prevCoIds;
+
+    const nextEmiteCert =
+      typeof updates.emite_certificado === 'boolean'
+        ? updates.emite_certificado
+        : existing.emite_certificado !== false;
+    const nextMinPercent =
+      updates.percentual_minimo_presenca !== undefined &&
+      Number.isFinite(Number(updates.percentual_minimo_presenca))
+        ? Math.max(0, Math.min(100, Math.round(Number(updates.percentual_minimo_presenca))))
+        : Number(existing.percentual_minimo_presenca ?? 75);
 
     const updatedRes = await query(
       `UPDATE evento
@@ -627,13 +1107,17 @@ export async function updateEvent(
            data_formatada = COALESCE($4, data_formatada),
            horario_formatado = COALESCE($5, horario_formatado),
            status = $6,
-           banner_url = CASE WHEN $7::boolean THEN $8 ELSE banner_url END,
-           modalidade = COALESCE($9, modalidade),
-           categoria = COALESCE($10, categoria),
-           tipo_evento = COALESCE($11, tipo_evento),
-           carga_horaria = COALESCE($12, carga_horaria),
-           limite_vagas = COALESCE($13, limite_vagas)
-       WHERE id_evento = $14
+           status_alterado_em = $7,
+           co_organizadores_ids = $8::jsonb,
+           emite_certificado = $9,
+           percentual_minimo_presenca = $10,
+           banner_url = CASE WHEN $11::boolean THEN $12 ELSE banner_url END,
+           modalidade = COALESCE($13, modalidade),
+           categoria = COALESCE($14, categoria),
+           tipo_evento = COALESCE($15, tipo_evento),
+           carga_horaria = COALESCE($16, carga_horaria),
+           limite_vagas = COALESCE($17, limite_vagas)
+       WHERE id_evento = $18
        RETURNING *`,
       [
         updates.titulo?.trim() || null,
@@ -642,6 +1126,10 @@ export async function updateEvent(
         updates.data_formatada?.trim() || null,
         updates.horario_formatado?.trim() || null,
         nextStatus,
+        nextStatusAlteradoEm,
+        JSON.stringify(nextCoIds),
+        nextEmiteCert,
+        nextMinPercent,
         sanitizedBanner !== undefined,
         sanitizedBanner ?? null,
         updates.modalidade || null,
@@ -652,30 +1140,181 @@ export async function updateEvent(
         eventoId,
       ]
     );
+    const updated = updatedRes.rows[0];
+
     if (normalizedVagas) {
       await query(`UPDATE atividade SET limite_vagas = $1 WHERE id_evento = $2`, [
         normalizedVagas,
         eventoId,
       ]);
     }
-    const updated = updatedRes.rows[0];
+
+    let scheduleChanged = false;
+    if (Array.isArray(updates.subatividades)) {
+      const cleanSubs = updates.subatividades
+        .map((s) => ({
+          id_atividade: s.id_atividade ? Number(s.id_atividade) : undefined,
+          titulo: String(s?.titulo || '').trim(),
+          dia: String(s?.dia || '').trim() || updated.data_formatada || 'A definir',
+          horario: String(s?.horario || '').trim() || updated.horario_formatado || '08:00h - 18:00h',
+          conta_percentual: s?.conta_percentual !== false,
+        }))
+        .filter((s) => s.titulo.length >= 2);
+
+      if (cleanSubs.length > 0) {
+        scheduleChanged = true;
+        const currentActsRes = await query<{ id_atividade: number }>(
+          `SELECT id_atividade FROM atividade WHERE id_evento = $1 ORDER BY id_atividade ASC`,
+          [eventoId]
+        );
+        const existingActIds = new Set(currentActsRes.rows.map((r) => Number(r.id_atividade)));
+        const keptActIds: number[] = [];
+
+        for (const sub of cleanSubs) {
+          if (sub.id_atividade && existingActIds.has(sub.id_atividade)) {
+            await query(
+              `UPDATE atividade SET titulo = $1, dia = $2, horario = $3, conta_percentual = $4
+               WHERE id_atividade = $5 AND id_evento = $6`,
+              [sub.titulo, sub.dia, sub.horario, sub.conta_percentual, sub.id_atividade, eventoId]
+            );
+            keptActIds.push(sub.id_atividade);
+          } else {
+            const insAct = await query<{ id_atividade: number }>(
+              `INSERT INTO atividade (
+                id_evento, titulo, descricao, tipo, dia, horario, conta_percentual,
+                data_hora_inicio, data_hora_fim, local, limite_vagas, carga_horaria
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+              RETURNING id_atividade`,
+              [
+                eventoId,
+                sub.titulo,
+                updated.descricao || '',
+                updated.tipo_evento || 'Palestra',
+                sub.dia,
+                sub.horario,
+                sub.conta_percentual,
+                updated.data_inicio,
+                updated.data_fim,
+                updated.local,
+                Number(updated.limite_vagas || 100),
+                Math.max(1, Math.round(Number(updated.carga_horaria || 20) / cleanSubs.length)),
+              ]
+            );
+            keptActIds.push(Number(insAct.rows[0].id_atividade));
+          }
+        }
+
+        const primarySurvivingId = keptActIds[0];
+        const toDeleteIds = Array.from(existingActIds).filter((id) => !keptActIds.includes(id));
+        if (toDeleteIds.length > 0 && primarySurvivingId) {
+          // Safely migrate any inscriptions before deleting removed subactivities
+          await query(
+            `UPDATE inscricao i
+             SET id_atividade = $1
+             WHERE i.id_atividade = ANY($2::int[])
+               AND NOT EXISTS (
+                 SELECT 1 FROM inscricao i2
+                 WHERE i2.id_usuario = i.id_usuario AND i2.id_atividade = $1
+               )`,
+            [primarySurvivingId, toDeleteIds]
+          );
+          await query(`DELETE FROM atividade WHERE id_evento = $1 AND id_atividade = ANY($2::int[])`, [
+            eventoId,
+            toDeleteIds,
+          ]);
+        }
+      }
+    }
+
+    const actsAfterRes = await query(
+      `SELECT a.*, COALESCE((SELECT COUNT(*)::int FROM inscricao i WHERE i.id_atividade = a.id_atividade AND i.status = 'CONFIRMADA'), 0) AS vagas_ocupadas
+       FROM atividade a WHERE a.id_evento = $1 ORDER BY a.id_atividade ASC`,
+      [eventoId]
+    );
+    const updatedActivities: Atividade[] = actsAfterRes.rows.map((a) => ({
+      ...a,
+      id_atividade: Number(a.id_atividade),
+      id_evento: Number(a.id_evento),
+      dia: a.dia ?? undefined,
+      horario: a.horario ?? undefined,
+      conta_percentual: a.conta_percentual !== false,
+      limite_vagas: Number(a.limite_vagas || 100),
+      vagas_ocupadas: Number(a.vagas_ocupadas || 0),
+      carga_horaria: Number(a.carga_horaria || 20),
+    }));
+
+    const coChanged =
+      JSON.stringify([...prevCoIds].sort()) !== JSON.stringify([...nextCoIds].sort());
+    if (nextStatus !== prevStatus) {
+      await appendEventLog({
+        id_evento: eventoId,
+        autor_id: user.id_usuario,
+        autor_nome: user.nome,
+        acao: 'Status Alterado',
+        detalhes: `Status alterado de ${prevStatus} para ${nextStatus}.`,
+      });
+    }
+    if (coChanged) {
+      await appendEventLog({
+        id_evento: eventoId,
+        autor_id: user.id_usuario,
+        autor_nome: user.nome,
+        acao: 'Co-organizadores Atualizados',
+        detalhes: `Lista de co-organizadores definida com ${nextCoIds.length} docente(s).`,
+      });
+    }
+    if (scheduleChanged) {
+      await appendEventLog({
+        id_evento: eventoId,
+        autor_id: user.id_usuario,
+        autor_nome: user.nome,
+        acao: 'Cronograma Atualizado',
+        detalhes: `${updatedActivities.length} subatividade(s) oficial(is) configurada(s).`,
+      });
+    }
+    if (nextStatus === prevStatus && !coChanged && !scheduleChanged) {
+      await appendEventLog({
+        id_evento: eventoId,
+        autor_id: user.id_usuario,
+        autor_nome: user.nome,
+        acao: 'Dados Atualizados',
+        detalhes: `Informações gerais de "${updated.titulo}" editadas.`,
+      });
+    }
+
+    const staffRes = await query<{ id_usuario: number; nome: string }>(
+      `SELECT id_usuario, nome FROM usuario WHERE id_usuario = ANY($1::int[])`,
+      [nextCoIds]
+    );
+    const nameMap = new Map(staffRes.rows.map((r) => [Number(r.id_usuario), r.nome]));
+    const logs = await getEventLogs(user, eventoId);
+
     return {
-      ...updated,
-      id_evento: Number(updated.id_evento),
-      id_organizador: Number(updated.id_organizador),
-      categoria: inferEventCategory({
-        categoria: updated.categoria,
-        titulo: updated.titulo,
-        descricao: updated.descricao,
-      }),
-      tipo_evento: inferEventType({
-        tipo_evento: updated.tipo_evento,
-        categoria: updated.categoria,
-        titulo: updated.titulo,
-        descricao: updated.descricao,
-      }),
-      carga_horaria: Number(updated.carga_horaria || 20),
-      limite_vagas: Number(updated.limite_vagas || 100),
+      evento: {
+        ...updated,
+        id_evento: Number(updated.id_evento),
+        id_organizador: ownerId,
+        co_organizadores_ids: nextCoIds,
+        co_organizadores_nomes: hydrateCoOrganizerNames(nextCoIds, nameMap),
+        status_alterado_em: updated.status_alterado_em ?? nextStatusAlteradoEm,
+        emite_certificado: nextEmiteCert,
+        percentual_minimo_presenca: nextMinPercent,
+        categoria: inferEventCategory({
+          categoria: updated.categoria,
+          titulo: updated.titulo,
+          descricao: updated.descricao,
+        }),
+        tipo_evento: inferEventType({
+          tipo_evento: updated.tipo_evento,
+          categoria: updated.categoria,
+          titulo: updated.titulo,
+          descricao: updated.descricao,
+        }),
+        carga_horaria: Number(updated.carga_horaria || 20),
+        limite_vagas: Number(updated.limite_vagas || 100),
+      },
+      atividades: updatedActivities,
+      logs,
     };
   }
 
@@ -686,18 +1325,50 @@ export async function updateEvent(
     throw err;
   }
   const ev = inMemoryEvents[idx];
-  if (user.perfil !== 'ADMINISTRADOR' && ev.id_organizador !== user.id_usuario) {
-    const err = new Error('Você só pode editar eventos criados por você.');
+  if (!canManageEvento(user, ev)) {
+    const err = new Error('Você só pode editar eventos criados ou co-organizados por você.');
     (err as any).statusCode = 403;
     throw err;
   }
+
+  const prevStatus = ev.status;
+  const prevCoIds = parseCoOrganizerIds(ev.co_organizadores_ids, ev.id_organizador);
 
   if (updates.titulo !== undefined) ev.titulo = updates.titulo.trim();
   if (updates.descricao !== undefined) ev.descricao = updates.descricao.trim();
   if (updates.local !== undefined) ev.local = updates.local.trim();
   if (updates.data_formatada !== undefined) ev.data_formatada = updates.data_formatada.trim();
   if (updates.horario_formatado !== undefined) ev.horario_formatado = updates.horario_formatado.trim();
-  if (updates.status !== undefined) ev.status = updates.status;
+  if (updates.status !== undefined) {
+    ev.status = updates.status;
+    if (updates.status !== prevStatus) {
+      if (updates.status === 'ENCERRADO' || updates.status === 'CANCELADO') {
+        ev.status_alterado_em = new Date().toISOString();
+      } else {
+        ev.status_alterado_em = null;
+      }
+    } else if (
+      (updates.status === 'ENCERRADO' || updates.status === 'CANCELADO') &&
+      !ev.status_alterado_em
+    ) {
+      ev.status_alterado_em = new Date().toISOString();
+    }
+  }
+  if (updates.co_organizadores_ids !== undefined) {
+    ev.co_organizadores_ids = parseCoOrganizerIds(updates.co_organizadores_ids, ev.id_organizador);
+  }
+  if (typeof updates.emite_certificado === 'boolean') {
+    ev.emite_certificado = updates.emite_certificado;
+  }
+  if (
+    updates.percentual_minimo_presenca !== undefined &&
+    Number.isFinite(Number(updates.percentual_minimo_presenca))
+  ) {
+    ev.percentual_minimo_presenca = Math.max(
+      0,
+      Math.min(100, Math.round(Number(updates.percentual_minimo_presenca)))
+    );
+  }
   if (normalizedCategory) ev.categoria = normalizedCategory;
   if (normalizedEventType) ev.tipo_evento = normalizedEventType;
   if (normalizedHours) ev.carga_horaria = normalizedHours;
@@ -711,9 +1382,136 @@ export async function updateEvent(
   }
   if (sanitizedBanner !== undefined) ev.banner_url = sanitizedBanner;
 
+  let scheduleChanged = false;
+  if (Array.isArray(updates.subatividades)) {
+    const cleanSubs = updates.subatividades
+      .map((s) => ({
+        id_atividade: s.id_atividade ? Number(s.id_atividade) : undefined,
+        titulo: String(s?.titulo || '').trim(),
+        dia: String(s?.dia || '').trim() || ev.data_formatada,
+        horario: String(s?.horario || '').trim() || ev.horario_formatado,
+        conta_percentual: s?.conta_percentual !== false,
+      }))
+      .filter((s) => s.titulo.length >= 2);
+
+    if (cleanSubs.length > 0) {
+      scheduleChanged = true;
+      const keptIds: number[] = [];
+      let nextActId =
+        inMemoryActivities.length > 0
+          ? Math.max(...inMemoryActivities.map((a) => a.id_atividade)) + 1
+          : 1;
+
+      for (const sub of cleanSubs) {
+        const existingAct = sub.id_atividade
+          ? inMemoryActivities.find(
+              (a) => a.id_atividade === sub.id_atividade && a.id_evento === eventoId
+            )
+          : undefined;
+        if (existingAct) {
+          existingAct.titulo = sub.titulo;
+          existingAct.dia = sub.dia;
+          existingAct.horario = sub.horario;
+          existingAct.conta_percentual = sub.conta_percentual;
+          keptIds.push(existingAct.id_atividade);
+        } else {
+          const newAct = {
+            id_atividade: nextActId++,
+            id_evento: eventoId,
+            titulo: sub.titulo,
+            descricao: ev.descricao,
+            tipo: ev.tipo_evento || 'Palestra',
+            dia: sub.dia,
+            horario: sub.horario,
+            conta_percentual: sub.conta_percentual,
+            data_hora_inicio: ev.data_inicio,
+            data_hora_fim: ev.data_fim,
+            local: ev.local,
+            limite_vagas: ev.limite_vagas || 100,
+            carga_horaria: Math.max(1, Math.round((ev.carga_horaria || 20) / cleanSubs.length)),
+            created_at: new Date().toISOString(),
+          };
+          inMemoryActivities.push(newAct);
+          keptIds.push(newAct.id_atividade);
+        }
+      }
+
+      const primaryId = keptIds[0];
+      for (let i = inMemoryActivities.length - 1; i >= 0; i--) {
+        const act = inMemoryActivities[i];
+        if (act.id_evento === eventoId && !keptIds.includes(act.id_atividade)) {
+          inMemoryInscriptions.forEach((ins) => {
+            if (ins.id_atividade === act.id_atividade) ins.id_atividade = primaryId;
+          });
+          inMemoryActivities.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  const nextCoIds = parseCoOrganizerIds(ev.co_organizadores_ids, ev.id_organizador);
+  const coChanged =
+    JSON.stringify([...prevCoIds].sort()) !== JSON.stringify([...nextCoIds].sort());
+
+  if (ev.status !== prevStatus) {
+    await appendEventLog({
+      id_evento: eventoId,
+      autor_id: user.id_usuario,
+      autor_nome: user.nome,
+      acao: 'Status Alterado',
+      detalhes: `Status alterado de ${prevStatus} para ${ev.status}.`,
+    });
+  }
+  if (coChanged) {
+    await appendEventLog({
+      id_evento: eventoId,
+      autor_id: user.id_usuario,
+      autor_nome: user.nome,
+      acao: 'Co-organizadores Atualizados',
+      detalhes: `Lista de co-organizadores definida com ${nextCoIds.length} docente(s).`,
+    });
+  }
+  if (scheduleChanged) {
+    await appendEventLog({
+      id_evento: eventoId,
+      autor_id: user.id_usuario,
+      autor_nome: user.nome,
+      acao: 'Cronograma Atualizado',
+      detalhes: `Cronograma oficial atualizado.`,
+    });
+  }
+  if (ev.status === prevStatus && !coChanged && !scheduleChanged) {
+    await appendEventLog({
+      id_evento: eventoId,
+      autor_id: user.id_usuario,
+      autor_nome: user.nome,
+      acao: 'Dados Atualizados',
+      detalhes: `Informações gerais de "${ev.titulo}" editadas.`,
+    });
+  }
+
+  const nameMap = new Map(inMemoryUsers.map((u) => [u.id_usuario, u.nome]));
+  const updatedActivities = inMemoryActivities
+    .filter((a) => a.id_evento === eventoId)
+    .map((a) => ({
+      ...a,
+      conta_percentual: a.conta_percentual !== false,
+      vagas_ocupadas: inMemoryInscriptions.filter(
+        (i) => i.id_atividade === a.id_atividade && i.status === 'CONFIRMADA'
+      ).length,
+    }));
+
+  const logs = await getEventLogs(user, eventoId);
+
   return {
-    ...ev,
-    tipo_evento: inferEventType(ev),
+    evento: {
+      ...ev,
+      co_organizadores_ids: nextCoIds,
+      co_organizadores_nomes: hydrateCoOrganizerNames(nextCoIds, nameMap),
+      tipo_evento: inferEventType(ev),
+    },
+    atividades: updatedActivities,
+    logs,
   };
 }
 
@@ -722,10 +1520,11 @@ export async function deleteEvent(
   eventoId: number
 ): Promise<{ success: boolean; deletedEventId: number; message: string }> {
   await ensurePostgresSchema();
+  await purgeExpiredClosedEvents();
 
   if (isConfiguredWithRealDatabase) {
     const existingRes = await query(
-      'SELECT id_evento, id_organizador, titulo FROM evento WHERE id_evento = $1 LIMIT 1',
+      'SELECT id_evento, id_organizador, co_organizadores_ids, titulo FROM evento WHERE id_evento = $1 LIMIT 1',
       [eventoId]
     );
     if (existingRes.rows.length === 0) {
@@ -735,7 +1534,7 @@ export async function deleteEvent(
     }
     const existing = existingRes.rows[0];
     if (user.perfil !== 'ADMINISTRADOR' && Number(existing.id_organizador) !== user.id_usuario) {
-      const err = new Error('Você só pode excluir eventos criados por você.');
+      const err = new Error('Apenas o organizador criador ou um administrador pode excluir este evento.');
       (err as any).statusCode = 403;
       throw err;
     }
@@ -757,51 +1556,12 @@ export async function deleteEvent(
 
   const ev = inMemoryEvents[idx];
   if (user.perfil !== 'ADMINISTRADOR' && ev.id_organizador !== user.id_usuario) {
-    const err = new Error('Você só pode excluir eventos criados por você.');
+    const err = new Error('Apenas o organizador criador ou um administrador pode excluir este evento.');
     (err as any).statusCode = 403;
     throw err;
   }
 
-  inMemoryEvents.splice(idx, 1);
-
-  const removedActivityIds = new Set(
-    inMemoryActivities.filter((a) => a.id_evento === eventoId).map((a) => a.id_atividade)
-  );
-  for (let i = inMemoryActivities.length - 1; i >= 0; i--) {
-    if (inMemoryActivities[i].id_evento === eventoId) {
-      inMemoryActivities.splice(i, 1);
-    }
-  }
-
-  const removedInscriptionIds = new Set(
-    inMemoryInscriptions
-      .filter((ins) => ins.id_evento === eventoId || removedActivityIds.has(ins.id_atividade))
-      .map((ins) => ins.id_inscricao)
-  );
-  for (let i = inMemoryInscriptions.length - 1; i >= 0; i--) {
-    if (removedInscriptionIds.has(inMemoryInscriptions[i].id_inscricao)) {
-      inMemoryInscriptions.splice(i, 1);
-    }
-  }
-
-  for (let i = inMemoryAttendances.length - 1; i >= 0; i--) {
-    if (removedInscriptionIds.has(inMemoryAttendances[i].id_inscricao)) {
-      inMemoryAttendances.splice(i, 1);
-    }
-  }
-
-  for (let i = inMemoryFeedbacks.length - 1; i >= 0; i--) {
-    if (inMemoryFeedbacks[i].id_evento === eventoId) {
-      inMemoryFeedbacks.splice(i, 1);
-    }
-  }
-
-  inMemoryFavorites.forEach((favs, uid) => {
-    inMemoryFavorites.set(
-      uid,
-      favs.filter((id) => id !== eventoId)
-    );
-  });
+  removeInMemoryEventCascade(eventoId);
 
   return {
     success: true,
@@ -815,6 +1575,7 @@ export async function inscribeInEvent(
   eventoId: number
 ): Promise<{ inscricao: Inscricao; message: string }> {
   await ensurePostgresSchema();
+  await purgeExpiredClosedEvents();
 
   if (isConfiguredWithRealDatabase) {
     const evRes = await query('SELECT * FROM evento WHERE id_evento = $1', [eventoId]);
@@ -835,16 +1596,20 @@ export async function inscribeInEvent(
     ]);
     if (actRes.rows.length === 0) {
       actRes = await query(
-        `INSERT INTO atividade (id_evento, titulo, tipo, data_hora_inicio, data_hora_fim, local, limite_vagas, carga_horaria)
-         VALUES ($1, $2, 'Geral', $3, $4, $5, 100, 20) RETURNING *`,
-        [eventoId, ev.titulo, ev.data_inicio, ev.data_fim, ev.local]
+        `INSERT INTO atividade (id_evento, titulo, tipo, dia, horario, conta_percentual, data_hora_inicio, data_hora_fim, local, limite_vagas, carga_horaria)
+         VALUES ($1, $2, 'Geral', $3, $4, TRUE, $5, $6, $7, 100, 20) RETURNING *`,
+        [eventoId, ev.titulo, ev.data_formatada || 'A definir', ev.horario_formatado || '08:00h - 18:00h', ev.data_inicio, ev.data_fim, ev.local]
       );
     }
     const act = actRes.rows[0];
 
     const existingInsc = await query(
-      `SELECT id_inscricao, status FROM inscricao WHERE id_usuario = $1 AND id_atividade = $2`,
-      [user.id_usuario, act.id_atividade]
+      `SELECT id_inscricao, status
+       FROM inscricao i
+       JOIN atividade a ON a.id_atividade = i.id_atividade
+       WHERE i.id_usuario = $1 AND a.id_evento = $2
+       LIMIT 1`,
+      [user.id_usuario, eventoId]
     );
 
     if (existingInsc.rows.length > 0 && existingInsc.rows[0].status === 'CONFIRMADA') {
@@ -903,6 +1668,9 @@ export async function inscribeInEvent(
       id_evento: eventoId,
       titulo: evento.titulo,
       tipo: 'Geral',
+      dia: evento.data_formatada,
+      horario: evento.horario_formatado,
+      conta_percentual: true,
       data_hora_inicio: evento.data_inicio,
       data_hora_fim: evento.data_fim,
       local: evento.local,
@@ -1033,6 +1801,7 @@ export async function getEventInscriptionsForAttendance(
   canManageAttendance: boolean;
 }> {
   await ensurePostgresSchema();
+  await purgeExpiredClosedEvents();
 
   if (isConfiguredWithRealDatabase) {
     const evRes = await query(
@@ -1040,6 +1809,7 @@ export async function getEventInscriptionsForAttendance(
          e.id_evento,
          e.id_organizador,
          COALESCE(u.nome, 'Coordenação IFCE') AS organizador_nome,
+         e.co_organizadores_ids,
          e.titulo,
          COALESCE(e.descricao, '') AS descricao,
          e.banner_url,
@@ -1048,8 +1818,12 @@ export async function getEventInscriptionsForAttendance(
          e.inicio_inscricoes::text AS inicio_inscricoes,
          e.fim_inscricoes::text AS fim_inscricoes,
          e.status,
+         e.status_alterado_em::text AS status_alterado_em,
+         COALESCE(e.emite_certificado, TRUE) AS emite_certificado,
+         COALESCE(e.percentual_minimo_presenca, 75) AS percentual_minimo_presenca,
          e.local,
          e.modalidade,
+         e.categoria,
          e.horario_formatado,
          e.data_formatada,
          e.created_at::text AS created_at
@@ -1067,8 +1841,7 @@ export async function getEventInscriptionsForAttendance(
     }
 
     const evRow = evRes.rows[0];
-    const canManageAttendance =
-      staffUser.perfil === 'ADMINISTRADOR' || Number(evRow.id_organizador) === staffUser.id_usuario;
+    const canManageAttendance = canManageEvento(staffUser, evRow);
 
     const inscRes = await query(
       `SELECT
@@ -1086,54 +1859,70 @@ export async function getEventInscriptionsForAttendance(
          e.id_evento AS evento_id,
          e.local AS evento_local,
          e.modalidade AS evento_modalidade,
-         COALESCE(e.data_formatada, e.data_inicio::text) AS evento_data,
-         f.id_frequencia AS frequencia_id,
-         f.presente AS presente,
-         f.data_registro::text AS frequencia_registrada_em
+         COALESCE(e.data_formatada, e.data_inicio::text) AS evento_data
        FROM inscricao i
        JOIN usuario u ON u.id_usuario = i.id_usuario
        JOIN atividade a ON a.id_atividade = i.id_atividade
        JOIN evento e ON e.id_evento = a.id_evento
-       LEFT JOIN frequencia f ON f.id_inscricao = i.id_inscricao
        WHERE e.id_evento = $1 AND i.status = 'CONFIRMADA'
        ORDER BY u.nome ASC, i.data_inscricao ASC`,
       [eventoId]
     );
 
-    const inscriptions: Inscricao[] = inscRes.rows.map((r) => ({
+    const freqRes = await query(
+      `SELECT f.id_frequencia, f.id_inscricao, COALESCE(f.id_atividade, i.id_atividade) AS id_atividade,
+              f.presente, COALESCE(f.status_presenca, CASE WHEN f.presente THEN 'P' ELSE 'F' END) AS status_presenca,
+              f.data_registro::text AS data_registro
+       FROM frequencia f
+       JOIN inscricao i ON i.id_inscricao = f.id_inscricao
+       JOIN atividade a ON a.id_atividade = i.id_atividade
+       WHERE a.id_evento = $1`,
+      [eventoId]
+    );
+
+    const frequencias: Frequencia[] = freqRes.rows.map((r) => ({
+      id_frequencia: Number(r.id_frequencia),
       id_inscricao: Number(r.id_inscricao),
-      id_usuario: Number(r.id_usuario),
-      id_atividade: Number(r.id_atividade),
-      data_inscricao: r.data_inscricao,
-      status: r.status,
-      usuario_nome: r.usuario_nome,
-      usuario_email: r.usuario_email,
-      usuario_matricula: r.usuario_matricula || undefined,
-      usuario_perfil: r.usuario_perfil,
-      atividade_titulo: r.atividade_titulo,
-      evento_titulo: r.evento_titulo,
-      evento_id: Number(r.evento_id),
-      evento_local: r.evento_local,
-      evento_modalidade: r.evento_modalidade,
-      evento_data: r.evento_data,
-      presente: r.presente === null || r.presente === undefined ? null : Boolean(r.presente),
-      frequencia_registrada_em: r.frequencia_registrada_em || null,
+      id_atividade: r.id_atividade ? Number(r.id_atividade) : undefined,
+      presente: Boolean(r.presente),
+      status_presenca: normalizeStatusPresenca(r.status_presenca, r.presente),
+      data_registro: r.data_registro || new Date().toISOString(),
     }));
 
-    const frequencias: Frequencia[] = inscRes.rows
-      .filter((r) => r.frequencia_id !== null && r.frequencia_id !== undefined)
-      .map((r) => ({
-        id_frequencia: Number(r.frequencia_id),
+    const inscriptions: Inscricao[] = inscRes.rows.map((r) => {
+      const fList = frequencias.filter((f) => f.id_inscricao === Number(r.id_inscricao));
+      const pFreq = fList.find((f) => f.status_presenca === 'P' || f.presente) || fList[0];
+      return {
         id_inscricao: Number(r.id_inscricao),
-        presente: Boolean(r.presente),
-        data_registro: r.frequencia_registrada_em || new Date().toISOString(),
-      }));
+        id_usuario: Number(r.id_usuario),
+        id_atividade: Number(r.id_atividade),
+        data_inscricao: r.data_inscricao,
+        status: r.status,
+        usuario_nome: r.usuario_nome,
+        usuario_email: r.usuario_email,
+        usuario_matricula: r.usuario_matricula || undefined,
+        usuario_perfil: r.usuario_perfil,
+        atividade_titulo: r.atividade_titulo,
+        evento_titulo: r.evento_titulo,
+        evento_id: Number(r.evento_id),
+        evento_local: r.evento_local,
+        evento_modalidade: r.evento_modalidade,
+        evento_data: r.evento_data,
+        presente: pFreq ? Boolean(pFreq.presente) : null,
+        status_presenca: pFreq ? pFreq.status_presenca : null,
+        frequencia_registrada_em: pFreq ? pFreq.data_registro : null,
+      };
+    });
 
+    const ownerId = Number(evRow.id_organizador);
     return {
       evento: {
         ...evRow,
         id_evento: Number(evRow.id_evento),
-        id_organizador: Number(evRow.id_organizador),
+        id_organizador: ownerId,
+        co_organizadores_ids: parseCoOrganizerIds(evRow.co_organizadores_ids, ownerId),
+        emite_certificado: evRow.emite_certificado !== false,
+        percentual_minimo_presenca: Number(evRow.percentual_minimo_presenca ?? 75),
         inscritos_count: inscriptions.length,
       },
       inscriptions,
@@ -1149,8 +1938,7 @@ export async function getEventInscriptionsForAttendance(
     throw err;
   }
 
-  const canManageAttendance =
-    staffUser.perfil === 'ADMINISTRADOR' || ev.id_organizador === staffUser.id_usuario;
+  const canManageAttendance = canManageEvento(staffUser, ev);
 
   const evInsc = inMemoryInscriptions.filter(
     (i) => i.id_evento === eventoId && i.status === 'CONFIRMADA'
@@ -1160,7 +1948,8 @@ export async function getEventInscriptionsForAttendance(
     .map((i) => {
       const u = inMemoryUsers.find((usr) => usr.id_usuario === i.id_usuario);
       const act = inMemoryActivities.find((a) => a.id_atividade === i.id_atividade);
-      const freq = inMemoryAttendances.find((f) => f.id_inscricao === i.id_inscricao);
+      const freqs = inMemoryAttendances.filter((f) => f.id_inscricao === i.id_inscricao);
+      const freq = freqs.find((f) => f.status_presenca === 'P' || f.presente) || freqs[0];
       return {
         id_inscricao: i.id_inscricao,
         id_usuario: i.id_usuario,
@@ -1178,18 +1967,32 @@ export async function getEventInscriptionsForAttendance(
         evento_modalidade: ev.modalidade,
         evento_data: ev.data_formatada || ev.data_inicio,
         presente: freq ? freq.presente : null,
+        status_presenca: freq ? normalizeStatusPresenca(freq.status_presenca, freq.presente) : null,
         frequencia_registrada_em: freq ? freq.data_registro : null,
       };
     })
     .sort((a, b) => (a.usuario_nome || '').localeCompare(b.usuario_nome || '', 'pt-BR'));
 
   const inscIds = new Set(inscriptions.map((i) => i.id_inscricao));
-  const frequencias = inMemoryAttendances
+  const frequencias: Frequencia[] = inMemoryAttendances
     .filter((f) => inscIds.has(f.id_inscricao))
-    .map((f) => ({ ...f }));
+    .map((f) => ({
+      id_frequencia: f.id_frequencia,
+      id_inscricao: f.id_inscricao,
+      id_atividade: f.id_atividade,
+      presente: f.presente,
+      status_presenca: normalizeStatusPresenca(f.status_presenca, f.presente),
+      data_registro: f.data_registro,
+    }));
 
   return {
-    evento: { ...ev, inscritos_count: inscriptions.length },
+    evento: {
+      ...ev,
+      co_organizadores_ids: parseCoOrganizerIds(ev.co_organizadores_ids, ev.id_organizador),
+      emite_certificado: ev.emite_certificado !== false,
+      percentual_minimo_presenca: ev.percentual_minimo_presenca ?? 75,
+      inscritos_count: inscriptions.length,
+    },
     inscriptions,
     frequencias,
     canManageAttendance,
@@ -1199,22 +2002,35 @@ export async function getEventInscriptionsForAttendance(
 export async function setOrToggleAttendance(
   staffUser: Omit<Usuario, 'senha_hash'>,
   inscricaoId: number,
-  explicitPresente?: boolean
-): Promise<{ frequencia: Frequencia; eventoId: number }> {
+  explicitOrOptions?:
+    | boolean
+    | {
+        explicitPresente?: boolean;
+        statusPresenca?: StatusPresenca;
+        atividadeId?: number;
+      }
+): Promise<{ frequencia: Frequencia; eventoId: number; log: EventoAuditLog }> {
   await ensurePostgresSchema();
+
+  const opts =
+    typeof explicitOrOptions === 'boolean'
+      ? { explicitPresente: explicitOrOptions }
+      : explicitOrOptions || {};
 
   if (isConfiguredWithRealDatabase) {
     const inscLookup = await query(
       `SELECT
          i.id_inscricao,
+         i.id_atividade AS default_atividade_id,
          i.status,
+         u.nome AS participante_nome,
          e.id_evento,
          e.id_organizador,
-         f.presente AS current_presente
+         e.co_organizadores_ids
        FROM inscricao i
+       JOIN usuario u ON u.id_usuario = i.id_usuario
        JOIN atividade a ON a.id_atividade = i.id_atividade
        JOIN evento e ON e.id_evento = a.id_evento
-       LEFT JOIN frequencia f ON f.id_inscricao = i.id_inscricao
        WHERE i.id_inscricao = $1
        LIMIT 1`,
       [inscricaoId]
@@ -1233,39 +2049,87 @@ export async function setOrToggleAttendance(
       throw err;
     }
 
-    if (staffUser.perfil !== 'ADMINISTRADOR' && Number(row.id_organizador) !== staffUser.id_usuario) {
+    if (!canManageEvento(staffUser, row)) {
       const err = new Error(
-        'Apenas o professor organizador deste evento ou um administrador pode registrar ou alterar frequências.'
+        'Apenas o organizador, co-organizador ou administrador pode registrar frequências neste evento.'
       );
       (err as any).statusCode = 403;
       throw err;
     }
 
-    const nextVal =
-      typeof explicitPresente === 'boolean'
-        ? explicitPresente
-        : row.current_presente === null || row.current_presente === undefined
-          ? true
-          : !Boolean(row.current_presente);
+    let targetAtividadeId = Number(opts.atividadeId || row.default_atividade_id);
+    const actCheck = await query<{ id_atividade: number; titulo: string }>(
+      `SELECT id_atividade, titulo FROM atividade WHERE id_atividade = $1 AND id_evento = $2 LIMIT 1`,
+      [targetAtividadeId, row.id_evento]
+    );
+    if (actCheck.rows.length === 0) {
+      const err = new Error('Subatividade informada não pertence a este evento.');
+      (err as any).statusCode = 400;
+      throw err;
+    }
+    const sessaoTitulo = actCheck.rows[0].titulo;
 
-    const upserted = await query(
-      `INSERT INTO frequencia (id_inscricao, presente, data_registro)
-       VALUES ($1, $2, CURRENT_TIMESTAMP)
-       ON CONFLICT (id_inscricao)
-       DO UPDATE SET presente = EXCLUDED.presente, data_registro = CURRENT_TIMESTAMP
-       RETURNING id_frequencia, id_inscricao, presente, data_registro::text AS data_registro`,
-      [inscricaoId, nextVal]
+    const currentFreqRes = await query(
+      `SELECT id_frequencia, presente, status_presenca
+       FROM frequencia
+       WHERE id_inscricao = $1 AND COALESCE(id_atividade, 0) = $2
+       LIMIT 1`,
+      [inscricaoId, targetAtividadeId]
     );
 
-    const saved = upserted.rows[0];
+    let nextStatus: StatusPresenca;
+    if (opts.statusPresenca && ['P', 'F', 'J'].includes(opts.statusPresenca)) {
+      nextStatus = opts.statusPresenca;
+    } else if (typeof opts.explicitPresente === 'boolean') {
+      nextStatus = opts.explicitPresente ? 'P' : 'F';
+    } else {
+      const curr = currentFreqRes.rows[0];
+      const wasP = curr ? curr.status_presenca === 'P' || Boolean(curr.presente) : false;
+      nextStatus = wasP ? 'F' : 'P';
+    }
+    const nextPresente = nextStatus === 'P';
+
+    let saved: any;
+    const upd = await query(
+      `UPDATE frequencia
+       SET presente = $1, status_presenca = $2, data_registro = CURRENT_TIMESTAMP
+       WHERE id_inscricao = $3 AND COALESCE(id_atividade, 0) = $4
+       RETURNING id_frequencia, id_inscricao, id_atividade, presente, status_presenca, data_registro::text AS data_registro`,
+      [nextPresente, nextStatus, inscricaoId, targetAtividadeId]
+    );
+
+    if (upd.rows.length > 0) {
+      saved = upd.rows[0];
+    } else {
+      const ins = await query(
+        `INSERT INTO frequencia (id_inscricao, id_atividade, presente, status_presenca, data_registro)
+         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+         RETURNING id_frequencia, id_inscricao, id_atividade, presente, status_presenca, data_registro::text AS data_registro`,
+        [inscricaoId, targetAtividadeId, nextPresente, nextStatus]
+      );
+      saved = ins.rows[0];
+    }
+
+    const label = nextStatus === 'P' ? 'Presente' : nextStatus === 'J' ? 'Justificada' : 'Falta';
+    const log = await appendEventLog({
+      id_evento: Number(row.id_evento),
+      autor_id: staffUser.id_usuario,
+      autor_nome: staffUser.nome,
+      acao: 'Frequência Registrada',
+      detalhes: `${row.participante_nome}: ${label} (${nextStatus}) na sessão "${sessaoTitulo}".`,
+    });
+
     return {
       frequencia: {
         id_frequencia: Number(saved.id_frequencia),
         id_inscricao: Number(saved.id_inscricao),
+        id_atividade: Number(saved.id_atividade || targetAtividadeId),
         presente: Boolean(saved.presente),
+        status_presenca: normalizeStatusPresenca(saved.status_presenca, saved.presente),
         data_registro: saved.data_registro,
       },
       eventoId: Number(row.id_evento),
+      log,
     };
   }
 
@@ -1288,31 +2152,81 @@ export async function setOrToggleAttendance(
     throw err;
   }
 
-  if (staffUser.perfil !== 'ADMINISTRADOR' && ev.id_organizador !== staffUser.id_usuario) {
+  if (!canManageEvento(staffUser, ev)) {
     const err = new Error(
-      'Apenas o professor organizador deste evento ou um administrador pode registrar ou alterar frequências.'
+      'Apenas o organizador, co-organizador ou administrador pode registrar frequências neste evento.'
     );
     (err as any).statusCode = 403;
     throw err;
   }
 
-  const freq = inMemoryAttendances.find((f) => f.id_inscricao === inscricaoId);
-  const nextVal =
-    typeof explicitPresente === 'boolean' ? explicitPresente : freq ? !freq.presente : true;
-
-  if (freq) {
-    freq.presente = nextVal;
-    freq.data_registro = new Date().toISOString();
-    return { frequencia: { ...freq }, eventoId: ev.id_evento };
+  const targetAtividadeId = Number(opts.atividadeId || insc.id_atividade);
+  const actObj = inMemoryActivities.find(
+    (a) => a.id_atividade === targetAtividadeId && a.id_evento === ev.id_evento
+  );
+  if (!actObj) {
+    const err = new Error('Subatividade informada não pertence a este evento.');
+    (err as any).statusCode = 400;
+    throw err;
   }
-  const created = {
-    id_frequencia: inMemoryAttendances.length + 1,
-    id_inscricao: inscricaoId,
-    presente: nextVal,
-    data_registro: new Date().toISOString(),
-  };
-  inMemoryAttendances.push(created);
-  return { frequencia: created, eventoId: ev.id_evento };
+
+  const freq = inMemoryAttendances.find(
+    (f) => f.id_inscricao === inscricaoId && (f.id_atividade ?? insc.id_atividade) === targetAtividadeId
+  );
+
+  let nextStatus: StatusPresenca;
+  if (opts.statusPresenca && ['P', 'F', 'J'].includes(opts.statusPresenca)) {
+    nextStatus = opts.statusPresenca;
+  } else if (typeof opts.explicitPresente === 'boolean') {
+    nextStatus = opts.explicitPresente ? 'P' : 'F';
+  } else {
+    const wasP = freq ? freq.status_presenca === 'P' || freq.presente : false;
+    nextStatus = wasP ? 'F' : 'P';
+  }
+  const nextPresente = nextStatus === 'P';
+
+  let resultFreq: Frequencia;
+  if (freq) {
+    freq.id_atividade = targetAtividadeId;
+    freq.presente = nextPresente;
+    freq.status_presenca = nextStatus;
+    freq.data_registro = new Date().toISOString();
+    resultFreq = {
+      id_frequencia: freq.id_frequencia,
+      id_inscricao: freq.id_inscricao,
+      id_atividade: targetAtividadeId,
+      presente: nextPresente,
+      status_presenca: nextStatus,
+      data_registro: freq.data_registro,
+    };
+  } else {
+    const nextFreqId =
+      inMemoryAttendances.length > 0
+        ? Math.max(...inMemoryAttendances.map((f) => f.id_frequencia)) + 1
+        : 1;
+    const created = {
+      id_frequencia: nextFreqId,
+      id_inscricao: inscricaoId,
+      id_atividade: targetAtividadeId,
+      presente: nextPresente,
+      status_presenca: nextStatus,
+      data_registro: new Date().toISOString(),
+    };
+    inMemoryAttendances.push(created);
+    resultFreq = created;
+  }
+
+  const participant = inMemoryUsers.find((u) => u.id_usuario === insc.id_usuario);
+  const label = nextStatus === 'P' ? 'Presente' : nextStatus === 'J' ? 'Justificada' : 'Falta';
+  const log = await appendEventLog({
+    id_evento: ev.id_evento,
+    autor_id: staffUser.id_usuario,
+    autor_nome: staffUser.nome,
+    acao: 'Frequência Registrada',
+    detalhes: `${participant?.nome || 'Participante'}: ${label} (${nextStatus}) na sessão "${actObj.titulo}".`,
+  });
+
+  return { frequencia: resultFreq, eventoId: ev.id_evento, log };
 }
 
 export async function issueCertificate(
@@ -1324,8 +2238,9 @@ export async function issueCertificate(
     carga_horaria?: number;
     id_inscricao?: number;
   }
-): Promise<{ certificado: Certificado }> {
+): Promise<{ certificado: Certificado; log?: EventoAuditLog }> {
   await ensurePostgresSchema();
+  await purgeExpiredClosedEvents();
 
   const nome = input.participante_nome?.trim();
   const eventoTitulo = input.evento_titulo?.trim();
@@ -1348,14 +2263,16 @@ export async function issueCertificate(
 
     if (input.id_inscricao) {
       const fRes = await query(
-        `SELECT f.id_frequencia, f.presente, i.id_usuario, e.id_evento, e.id_organizador,
-                e.titulo, e.data_formatada, a.titulo AS atividade_titulo, a.carga_horaria,
+        `SELECT i.id_inscricao, i.id_usuario, i.id_atividade,
+                e.id_evento, e.id_organizador, e.co_organizadores_ids,
+                COALESCE(e.emite_certificado, TRUE) AS emite_certificado,
+                COALESCE(e.percentual_minimo_presenca, 75) AS percentual_minimo_presenca,
+                e.titulo, e.data_formatada, a.titulo AS atividade_titulo, e.carga_horaria,
                 COALESCE(org.nome, 'Coordenação Geral IFCE') AS organizador_nome
          FROM inscricao i
          JOIN atividade a ON a.id_atividade = i.id_atividade
          JOIN evento e ON e.id_evento = a.id_evento
          LEFT JOIN usuario org ON org.id_usuario = e.id_organizador
-         LEFT JOIN frequencia f ON f.id_inscricao = i.id_inscricao
          WHERE i.id_inscricao = $1 LIMIT 1`,
         [input.id_inscricao]
       );
@@ -1365,17 +2282,70 @@ export async function issueCertificate(
         throw err;
       }
       const row = fRes.rows[0];
-      if (staffUser.perfil !== 'ADMINISTRADOR' && Number(row.id_organizador) !== staffUser.id_usuario) {
+      if (!canManageEvento(staffUser, row)) {
         const err = new Error('Você só pode emitir certificados para eventos sob sua coordenação.');
         (err as any).statusCode = 403;
         throw err;
       }
-      if (!row.presente) {
-        const err = new Error('O participante precisa estar marcado como Presente para receber o certificado.');
+
+      if (row.emite_certificado === false) {
+        const err = new Error('Este evento está configurado para não emitir certificados.');
         (err as any).statusCode = 400;
         throw err;
       }
-      idFrequencia = row.id_frequencia || null;
+
+      // Compute accumulated attendance across countable sessions
+      const countableActsRes = await query<{ id_atividade: number }>(
+        `SELECT id_atividade FROM atividade WHERE id_evento = $1 AND COALESCE(conta_percentual, TRUE) = TRUE`,
+        [row.id_evento]
+      );
+      const countableIds = countableActsRes.rows.map((r) => Number(r.id_atividade));
+      const freqRowsRes = await query<{
+        id_frequencia: number;
+        id_atividade: number | null;
+        presente: boolean;
+        status_presenca: string | null;
+      }>(
+        `SELECT id_frequencia, id_atividade, presente, status_presenca
+         FROM frequencia WHERE id_inscricao = $1`,
+        [input.id_inscricao]
+      );
+
+      const minPercent = Number(row.percentual_minimo_presenca ?? 75);
+      const totalCountable = Math.max(1, countableIds.length);
+      let presentSessions = 0;
+
+      if (countableIds.length <= 1) {
+        const hasP = freqRowsRes.rows.some(
+          (f) => f.status_presenca === 'P' || Boolean(f.presente)
+        );
+        if (hasP) presentSessions = 1;
+      } else {
+        const countableSet = new Set(countableIds);
+        const presentActSet = new Set<number>();
+        for (const f of freqRowsRes.rows) {
+          const isP = f.status_presenca === 'P' || Boolean(f.presente);
+          const aid = f.id_atividade ? Number(f.id_atividade) : Number(row.id_atividade);
+          if (isP && countableSet.has(aid)) {
+            presentActSet.add(aid);
+          }
+        }
+        presentSessions = presentActSet.size;
+      }
+
+      const accumulatedPercent = Math.round((presentSessions / totalCountable) * 100);
+      if (accumulatedPercent < minPercent) {
+        const err = new Error(
+          `Frequência acumulada (${accumulatedPercent}%) inferior ao mínimo exigido de ${minPercent}% para emissão de certificado.`
+        );
+        (err as any).statusCode = 400;
+        throw err;
+      }
+
+      const firstPresentFreq = freqRowsRes.rows.find(
+        (f) => f.status_presenca === 'P' || Boolean(f.presente)
+      );
+      idFrequencia = firstPresentFreq?.id_frequencia || null;
       idUsuario = row.id_usuario || null;
       idEvento = row.id_evento || null;
       if (row.data_formatada) dataEventoFormatada = String(row.data_formatada);
@@ -1387,11 +2357,16 @@ export async function issueCertificate(
     }
 
     if (!idEvento) {
-      const evMatchRes = await query<{ id_evento: number }>(
-        `SELECT id_evento FROM evento WHERE LOWER(TRIM(titulo)) = LOWER(TRIM($1)) LIMIT 1`,
+      const evMatchRes = await query<{ id_evento: number; emite_certificado: boolean }>(
+        `SELECT id_evento, COALESCE(emite_certificado, TRUE) AS emite_certificado FROM evento WHERE LOWER(TRIM(titulo)) = LOWER(TRIM($1)) LIMIT 1`,
         [eventoTitulo]
       );
       if (evMatchRes.rows[0]?.id_evento) {
+        if (evMatchRes.rows[0].emite_certificado === false) {
+          const err = new Error('Este evento está configurado para não emitir certificados.');
+          (err as any).statusCode = 400;
+          throw err;
+        }
         idEvento = Number(evMatchRes.rows[0].id_evento);
       }
     }
@@ -1431,7 +2406,17 @@ export async function issueCertificate(
          RETURNING *`,
         [idFrequencia, idUsuario, idEvento, matricula, dataEventoFormatada, currentRow.id_certificado]
       );
-      return { certificado: toCertificado(updated.rows[0]) };
+      const cert = toCertificado(updated.rows[0]);
+      const log = idEvento
+        ? await appendEventLog({
+            id_evento: idEvento,
+            autor_id: staffUser.id_usuario,
+            autor_nome: staffUser.nome,
+            acao: 'Certificado Emitido',
+            detalhes: `Certificado ${cert.codigo_validacao} confirmado para ${nome}.`,
+          })
+        : undefined;
+      return { certificado: cert, log };
     }
 
     const prefix = eventoTitulo.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'EVNT';
@@ -1462,7 +2447,18 @@ export async function issueCertificate(
       ]
     );
 
-    return { certificado: toCertificado(ins.rows[0]) };
+    const cert = toCertificado(ins.rows[0]);
+    const log = idEvento
+      ? await appendEventLog({
+          id_evento: idEvento,
+          autor_id: staffUser.id_usuario,
+          autor_nome: staffUser.nome,
+          acao: 'Certificado Emitido',
+          detalhes: `Certificado ${cert.codigo_validacao} emitido para ${nome}.`,
+        })
+      : undefined;
+
+    return { certificado: cert, log };
   }
 
   let evForInMem: (typeof inMemoryEvents)[number] | undefined;
@@ -1472,14 +2468,48 @@ export async function issueCertificate(
     evForInMem = inscForInMem
       ? inMemoryEvents.find((e) => e.id_evento === inscForInMem!.id_evento)
       : undefined;
-    if (evForInMem && staffUser.perfil !== 'ADMINISTRADOR' && evForInMem.id_organizador !== staffUser.id_usuario) {
+    if (evForInMem && !canManageEvento(staffUser, evForInMem)) {
       const err = new Error('Você só pode emitir certificados para eventos sob sua coordenação.');
       (err as any).statusCode = 403;
       throw err;
     }
-    const freq = inMemoryAttendances.find((f) => f.id_inscricao === input.id_inscricao);
-    if (!freq || !freq.presente) {
-      const err = new Error('O participante precisa estar marcado como Presente para receber o certificado.');
+    if (evForInMem && evForInMem.emite_certificado === false) {
+      const err = new Error('Este evento está configurado para não emitir certificados.');
+      (err as any).statusCode = 400;
+      throw err;
+    }
+
+    const evId = evForInMem?.id_evento;
+    const countableActs = evId
+      ? inMemoryActivities.filter((a) => a.id_evento === evId && a.conta_percentual !== false)
+      : [];
+    const freqRows = inMemoryAttendances.filter((f) => f.id_inscricao === input.id_inscricao);
+    const minPercent = evForInMem?.percentual_minimo_presenca ?? 75;
+    const totalCountable = Math.max(1, countableActs.length);
+    let presentSessions = 0;
+
+    if (countableActs.length <= 1) {
+      if (freqRows.some((f) => f.status_presenca === 'P' || f.presente)) {
+        presentSessions = 1;
+      }
+    } else {
+      const countableSet = new Set(countableActs.map((a) => a.id_atividade));
+      const presentActSet = new Set<number>();
+      for (const f of freqRows) {
+        const isP = f.status_presenca === 'P' || f.presente;
+        const aid = f.id_atividade ?? inscForInMem?.id_atividade;
+        if (isP && aid && countableSet.has(aid)) {
+          presentActSet.add(aid);
+        }
+      }
+      presentSessions = presentActSet.size;
+    }
+
+    const accumulatedPercent = Math.round((presentSessions / totalCountable) * 100);
+    if (accumulatedPercent < minPercent) {
+      const err = new Error(
+        `Frequência acumulada (${accumulatedPercent}%) inferior ao mínimo exigido de ${minPercent}% para emissão de certificado.`
+      );
       (err as any).statusCode = 400;
       throw err;
     }
@@ -1489,6 +2519,11 @@ export async function issueCertificate(
     evForInMem = inMemoryEvents.find(
       (e) => e.titulo.trim().toLowerCase() === eventoTitulo.toLowerCase()
     );
+    if (evForInMem && evForInMem.emite_certificado === false) {
+      const err = new Error('Este evento está configurado para não emitir certificados.');
+      (err as any).statusCode = 400;
+      throw err;
+    }
   }
 
   const matchedInMemUser = inscForInMem
@@ -1513,9 +2548,17 @@ export async function issueCertificate(
     if (!existing.id_evento && evForInMem?.id_evento) {
       existing.id_evento = evForInMem.id_evento;
     }
-    return {
-      certificado: toCertificado(existing),
-    };
+    const cert = toCertificado(existing);
+    const log = evForInMem
+      ? await appendEventLog({
+          id_evento: evForInMem.id_evento,
+          autor_id: staffUser.id_usuario,
+          autor_nome: staffUser.nome,
+          acao: 'Certificado Emitido',
+          detalhes: `Certificado ${cert.codigo_validacao} confirmado para ${nome}.`,
+        })
+      : undefined;
+    return { certificado: cert, log };
   }
 
   const nextId =
@@ -1543,9 +2586,18 @@ export async function issueCertificate(
     data_evento: evForInMem?.data_formatada || new Date().toLocaleDateString('pt-BR'),
   };
   inMemoryCertificates.unshift(created);
-  return {
-    certificado: toCertificado(created),
-  };
+  const cert = toCertificado(created);
+  const log = evForInMem
+    ? await appendEventLog({
+        id_evento: evForInMem.id_evento,
+        autor_id: staffUser.id_usuario,
+        autor_nome: staffUser.nome,
+        acao: 'Certificado Emitido',
+        detalhes: `Certificado ${cert.codigo_validacao} emitido para ${nome}.`,
+      })
+    : undefined;
+
+  return { certificado: cert, log };
 }
 
 export async function moderateCertificate(
@@ -1657,7 +2709,7 @@ export async function submitEventFeedback(
            WHERE i.id_usuario = $1
              AND a.id_evento = $2
              AND i.status = 'CONFIRMADA'
-             AND f.presente = TRUE
+             AND (f.presente = TRUE OR f.status_presenca = 'P')
          )
          OR EXISTS (
            SELECT 1
@@ -1731,8 +2783,9 @@ export async function submitEventFeedback(
     if (i.id_usuario !== user.id_usuario || i.id_evento !== eventoId || i.status !== 'CONFIRMADA') {
       return false;
     }
-    const freq = inMemoryAttendances.find((f) => f.id_inscricao === i.id_inscricao);
-    return Boolean(freq?.presente);
+    return inMemoryAttendances.some(
+      (f) => f.id_inscricao === i.id_inscricao && (f.presente || f.status_presenca === 'P')
+    );
   });
 
   const hasCertificate = inMemoryCertificates.some(
