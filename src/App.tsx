@@ -263,6 +263,7 @@ export default function App() {
     let cancelled = false;
 
     async function bootstrapApp() {
+      let dbUnavailable = false;
       try {
         const bootRes = await apiFetch('/api/auth/bootstrap');
         const bootText = await bootRes.text();
@@ -279,6 +280,10 @@ export default function App() {
             setDemoMode(isDemo);
             store.setDemoMode(isDemo);
             setNeedsAdminSetup(Boolean(bootData.needsAdminSetup));
+
+            if (bootData.storage === 'postgresql_error' || bootData.storage === 'not_configured') {
+              dbUnavailable = true;
+            }
 
             if (bootData.dbError) {
               setEnvWarning(bootData.dbError);
@@ -304,7 +309,7 @@ export default function App() {
         }
       }
 
-      if (verifyToken || resetToken) {
+      if (verifyToken || resetToken || dbUnavailable) {
         if (!cancelled) setIsCheckingSession(false);
         return;
       }
@@ -365,27 +370,32 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // Real-time synchronization: refresh workspace, certificates & XP every 10s, on focus/visibility, and on key tab visits
+  // Background synchronization: refresh every 2 minutes + throttled focus/visibility to preserve serverless DB compute quota
   useEffect(() => {
     if (!isAuthenticated) return;
 
-    const refreshOnResume = () => {
+    let lastSyncAt = Date.now();
+    const MIN_SYNC_GAP_MS = 20000;
+
+    const refreshIfStale = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastSyncAt < MIN_SYNC_GAP_MS) return;
+      lastSyncAt = now;
       void fetchWorkspace();
     };
 
     const intervalId = window.setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      void fetchWorkspace();
-    }, 10000);
+      refreshIfStale();
+    }, 120000);
 
-    window.addEventListener('focus', refreshOnResume);
-    document.addEventListener('visibilitychange', refreshOnResume);
+    window.addEventListener('focus', refreshIfStale);
+    document.addEventListener('visibilitychange', refreshIfStale);
 
     return () => {
       window.clearInterval(intervalId);
-      window.removeEventListener('focus', refreshOnResume);
-      document.removeEventListener('visibilitychange', refreshOnResume);
+      window.removeEventListener('focus', refreshIfStale);
+      document.removeEventListener('visibilitychange', refreshIfStale);
     };
   }, [isAuthenticated, fetchWorkspace]);
 

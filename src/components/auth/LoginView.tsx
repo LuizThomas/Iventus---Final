@@ -112,8 +112,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
       }
 
       if (!response.ok || !data.success) {
+        const rawServerMsg = String(data.message || '');
+        const isRawQuota =
+          data.errorCode === 'DATABASE_QUOTA_EXCEEDED' ||
+          /exceeded the quota|upgrade your plan/i.test(rawServerMsg);
+
         let fallbackMsg = 'Credenciais inválidas.';
-        if (response.status === 404) {
+        if (isRawQuota) {
+          fallbackMsg =
+            'O limite de cota do banco de dados PostgreSQL (Neon/Vercel) foi atingido no plano atual. Verifique seu consumo no painel do provedor de banco de dados.';
+        } else if (response.status === 404) {
           fallbackMsg =
             'Serviço de autenticação (/api/auth/login) não encontrado. Verifique a publicação das APIs no Vercel.';
         } else if (response.status === 503) {
@@ -124,8 +132,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
         }
 
         setErrorInfo({
-          message: data.message || fallbackMsg,
-          code: data.errorCode,
+          message: isRawQuota ? fallbackMsg : rawServerMsg || fallbackMsg,
+          code: isRawQuota ? 'DATABASE_QUOTA_EXCEEDED' : data.errorCode,
           unverifiedEmail:
             data.errorCode === 'EMAIL_NOT_VERIFIED'
               ? data.email || targetEmail.trim().toLowerCase()
@@ -463,6 +471,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
                             ? 'Solicitação em Análise (Aguardando Aprovação)'
                             : errorInfo.code === 'ACCOUNT_REJECTED'
                             ? 'Solicitação Rejeitada'
+                            : errorInfo.code === 'DATABASE_QUOTA_EXCEEDED'
+                            ? 'Limite do Banco de Dados Atingido'
+                            : errorInfo.code === 'DATABASE_CONNECTION_ERROR' ||
+                              errorInfo.code === 'DATABASE_NOT_CONFIGURED' ||
+                              errorInfo.code === 'DATABASE_AUTH_ERROR'
+                            ? 'Serviço Temporariamente Indisponível'
                             : 'Acesso não autorizado'}
                         </p>
                         <p>{errorInfo.message}</p>

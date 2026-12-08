@@ -1374,8 +1374,6 @@ export async function confirmPasswordReset(params: {
  * Validates the Bearer token OR HttpOnly session cookie + reloads authoritative user state from database.
  */
 export async function requireAuthenticatedUser(req: any): Promise<Omit<Usuario, 'senha_hash'>> {
-  await ensurePostgresSchema();
-
   const { token, source } = extractAuthToken(req);
   if (!token) {
     const err = new Error('Autenticação obrigatória. Faça login para continuar.');
@@ -1398,6 +1396,8 @@ export async function requireAuthenticatedUser(req: any): Promise<Omit<Usuario, 
     (err as any).errorCode = 'INVALID_TOKEN';
     throw err;
   }
+
+  await ensurePostgresSchema();
 
   let user: any = null;
   if (isConfiguredWithRealDatabase) {

@@ -52,14 +52,16 @@ import {
 import { askLdsAssistant } from './assistantService.js';
 
 function sendError(res: Response, err: any, fallbackMessage: string) {
-  const status = err?.statusCode || 500;
+  const normalized =
+    err?.statusCode && err?.errorCode ? err : mapPostgresError(err);
+  const status = normalized?.statusCode || err?.statusCode || 500;
   if (status >= 500) {
     console.error('[API ERROR]:', err);
   }
   return res.status(status).json({
     success: false,
-    message: err?.message || fallbackMessage,
-    errorCode: err?.errorCode,
+    message: normalized?.message || err?.message || fallbackMessage,
+    errorCode: normalized?.errorCode || err?.errorCode,
     email: err?.email,
     retryAfterSeconds: err?.retryAfterSeconds,
   });

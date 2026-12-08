@@ -731,8 +731,8 @@ export function getPool(): Pool | null {
           : {
               rejectUnauthorized: false,
             },
-      max: process.env.VERCEL ? 3 : isProductionEnvironment() ? 10 : 5,
-      idleTimeoutMillis: 20000,
+      max: process.env.VERCEL ? 2 : isProductionEnvironment() ? 8 : 5,
+      idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 15000,
       keepAlive: true,
       keepAliveInitialDelayMillis: 10000,
@@ -839,6 +839,23 @@ export function mapPostgresError(error: any): Error & { statusCode?: number; err
 
   const code = String(error?.code || '');
   const msg = String(error?.message || '');
+
+  const isQuotaOrLimitIssue =
+    code === '53000' ||
+    code === '53300' ||
+    code === '54000' ||
+    /exceeded the quota|quota|compute time|too many connections|remaining connection slots/i.test(
+      msg
+    );
+
+  if (isQuotaOrLimitIssue) {
+    const mapped = new Error(
+      'O limite de cota ou conexões do banco de dados PostgreSQL (Neon/Vercel) foi atingido no plano atual. Acesse o painel do seu banco de dados (Neon ou Vercel Storage) para verificar o consumo de horas de computação/armazenamento ou atualizar o plano.'
+    );
+    (mapped as any).statusCode = 503;
+    (mapped as any).errorCode = 'DATABASE_QUOTA_EXCEEDED';
+    return mapped;
+  }
 
   const isConnIssue =
     code === 'ECONNREFUSED' ||
@@ -983,6 +1000,39 @@ export async function initPostgresSchema(): Promise<void> {
 
   const activePool = getPool();
   if (!activePool) return;
+
+  try {
+    const quickSchemaCheck = await activePool.query<{
+      has_evento_log: string | null;
+      has_co_org: boolean;
+      has_status_presenca: boolean;
+    }>(`
+      SELECT
+        to_regclass('public.evento_log')::text AS has_evento_log,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'evento' AND column_name = 'co_organizadores_ids'
+        ) AS has_co_org,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'frequencia' AND column_name = 'status_presenca'
+        ) AS has_status_presenca
+    `);
+
+    const row = quickSchemaCheck.rows[0];
+    if (row?.has_evento_log && row?.has_co_org && row?.has_status_presenca) {
+      schemaInitialized = true;
+      return;
+    }
+  } catch (err: any) {
+    const mapped = mapPostgresError(err);
+    console.error('[DATABASE INIT ERROR]:', {
+      code: err?.code,
+      errorCode: mapped.errorCode,
+      message: err?.message,
+    });
+    throw mapped;
+  }
 
   const createAndMigrateSQL = `
     CREATE TABLE IF NOT EXISTS usuario (
