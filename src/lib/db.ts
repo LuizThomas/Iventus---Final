@@ -717,6 +717,20 @@ const globalWithPool = globalThis as typeof globalThis & {
   __iventusPgPool?: Pool | null;
 };
 
+function buildPoolConnectionString(url: string): string {
+  if (isLocalhost || sslDisabled) return url;
+  try {
+    const parsed = new URL(url);
+    const mode = parsed.searchParams.get('sslmode')?.toLowerCase();
+    if (!mode || mode === 'prefer' || mode === 'require' || mode === 'verify-ca') {
+      parsed.searchParams.set('sslmode', 'no-verify');
+    }
+    return parsed.toString();
+  } catch {
+    return url.replace(/([?&]sslmode=)(prefer|require|verify-ca)\b/gi, '$1no-verify');
+  }
+}
+
 export function getPool(): Pool | null {
   if (!isConfiguredWithRealDatabase || !sanitizedUrl) {
     return null;
@@ -724,7 +738,7 @@ export function getPool(): Pool | null {
 
   if (!globalWithPool.__iventusPgPool) {
     globalWithPool.__iventusPgPool = new Pool({
-      connectionString: sanitizedUrl,
+      connectionString: buildPoolConnectionString(sanitizedUrl),
       ssl:
         isLocalhost || sslDisabled
           ? false
@@ -1076,24 +1090,6 @@ export async function initPostgresSchema(): Promise<void> {
       NULL;
     END $$;
 
-    -- Safe migration: only backfill legacy accounts created before email verification tokens existed
-    UPDATE usuario
-    SET email_verificado = TRUE,
-        email_verificado_em = COALESCE(email_verificado_em, created_at, CURRENT_TIMESTAMP)
-    WHERE status_conta = 'ATIVO'
-      AND email_verificado = FALSE
-      AND (
-        perfil <> 'PARTICIPANTE'
-        OR NOT EXISTS (
-          SELECT 1 FROM email_verification_tokens evt WHERE evt.id_usuario = usuario.id_usuario
-        )
-      );
-
-    -- Safe migration: participants do not require administrative approval
-    UPDATE usuario
-    SET status_conta = 'ATIVO'
-    WHERE perfil = 'PARTICIPANTE' AND status_conta = 'PENDENTE';
-
     CREATE TABLE IF NOT EXISTS email_verification_tokens (
       id SERIAL PRIMARY KEY,
       id_usuario INT NOT NULL REFERENCES usuario(id_usuario) ON DELETE CASCADE,
@@ -1112,6 +1108,24 @@ export async function initPostgresSchema(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_email_verif_usuario ON email_verification_tokens(id_usuario);
     CREATE INDEX IF NOT EXISTS idx_email_verif_expires ON email_verification_tokens(expires_at);
     CREATE INDEX IF NOT EXISTS idx_email_verif_code ON email_verification_tokens(code_hash);
+
+    -- Safe migration: only backfill legacy accounts created before email verification tokens existed
+    UPDATE usuario
+    SET email_verificado = TRUE,
+        email_verificado_em = COALESCE(email_verificado_em, created_at, CURRENT_TIMESTAMP)
+    WHERE status_conta = 'ATIVO'
+      AND email_verificado = FALSE
+      AND (
+        perfil <> 'PARTICIPANTE'
+        OR NOT EXISTS (
+          SELECT 1 FROM email_verification_tokens evt WHERE evt.id_usuario = usuario.id_usuario
+        )
+      );
+
+    -- Safe migration: participants do not require administrative approval
+    UPDATE usuario
+    SET status_conta = 'ATIVO'
+    WHERE perfil = 'PARTICIPANTE' AND status_conta = 'PENDENTE';
 
     CREATE TABLE IF NOT EXISTS password_reset_tokens (
       id SERIAL PRIMARY KEY,

@@ -161,7 +161,7 @@ apiRouter.get('/auth/bootstrap', async (_req: Request, res: Response) => {
   }
 });
 
-apiRouter.post('/auth/bootstrap-admin', async (req: Request, res: Response) => {
+apiRouter.post(['/auth/bootstrap-admin', '/auth/setup-admin'], async (req: Request, res: Response) => {
   try {
     const ip = getClientIp(req);
     const rl = checkRateLimit(`bootstrap:${ip}`, 5, 15 * 60 * 1000);

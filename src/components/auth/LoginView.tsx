@@ -170,7 +170,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setIsCreatingAdmin(true);
 
     try {
-      const response = await fetch('/api/auth/setup-admin', {
+      const response = await fetch('/api/auth/bootstrap-admin', {
         method: 'POST',
         credentials: 'include',
         headers: {
