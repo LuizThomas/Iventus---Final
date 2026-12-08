@@ -23,6 +23,8 @@ export type BadgeFamilyId =
   | 'destruidor'
   | 'disciplinado'
   | 'enciclopedico'
+  | 'implacavel'
+  | 'pesquisador'
   | 'voz_ativa';
 
 export interface Usuario {

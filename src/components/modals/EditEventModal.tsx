@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -30,33 +30,6 @@ import { getRetentionCountdownLabel } from '../../utils/eventHelpers';
 
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
 const MAX_IMAGE_BYTES = Math.floor(1.4 * 1024 * 1024);
-
-function validateStrictIntInput(
-  raw: string,
-  label: string,
-  min: number,
-  max: number,
-  unit: string
-): { value: number | null; error: string | null } {
-  const clean = raw.trim();
-  if (!clean) {
-    return { value: null, error: `${label} é obrigatório (${min}${unit} a ${max}${unit}).` };
-  }
-  if (!/^\d+$/.test(clean)) {
-    return {
-      value: null,
-      error: `Informe um número inteiro válido para ${label.toLowerCase()} (${min}${unit} a ${max}${unit}).`,
-    };
-  }
-  const num = Number.parseInt(clean, 10);
-  if (!Number.isInteger(num) || num < min || num > max) {
-    return {
-      value: null,
-      error: `${label} deve ficar entre ${min}${unit} e ${max}${unit}.`,
-    };
-  }
-  return { value: num, error: null };
-}
 
 interface SubatividadeEditRow {
   id_atividade?: number;
@@ -106,14 +79,14 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
   const [status, setStatus] = useState<StatusEvento>('PUBLICADO');
   const [tipoEvento, setTipoEvento] = useState<TipoEvento>('Palestra');
   const [categoria, setCategoria] = useState<CategoriaEvento>('Pesquisa');
-  const [cargaHorariaInput, setCargaHorariaInput] = useState<string>('20');
-  const [limiteVagasInput, setLimiteVagasInput] = useState<string>('100');
+  const [cargaHoraria, setCargaHoraria] = useState<number>(20);
+  const [limiteVagas, setLimiteVagas] = useState<number>(100);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [coverVariant, setCoverVariant] = useState(0);
 
   const [coOrganizadoresIds, setCoOrganizadoresIds] = useState<number[]>([]);
   const [emiteCertificado, setEmiteCertificado] = useState<boolean>(true);
-  const [percentualMinimoInput, setPercentualMinimoInput] = useState<string>('75');
+  const [percentualMinimo, setPercentualMinimo] = useState<number>(75);
   const [subatividades, setSubatividades] = useState<SubatividadeEditRow[]>([]);
 
   const [loadedLogs, setLoadedLogs] = useState<EventoAuditLog[]>([]);
@@ -121,26 +94,9 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
 
   const [imageError, setImageError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [nomeError, setNomeError] = useState<string | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [dataError, setDataError] = useState<string | null>(null);
-  const [horarioError, setHorarioError] = useState<string | null>(null);
-  const [cargaHorariaError, setCargaHorariaError] = useState<string | null>(null);
-  const [limiteVagasError, setLimiteVagasError] = useState<string | null>(null);
-  const [percentualMinimoError, setPercentualMinimoError] = useState<string | null>(null);
-  const [descricaoError, setDescricaoError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const nomeInputRef = useRef<HTMLInputElement>(null);
-  const localInputRef = useRef<HTMLInputElement>(null);
-  const dataInputRef = useRef<HTMLInputElement>(null);
-  const horarioInputRef = useRef<HTMLInputElement>(null);
-  const cargaHorariaInputRef = useRef<HTMLInputElement>(null);
-  const limiteVagasInputRef = useRef<HTMLInputElement>(null);
-  const percentualMinimoInputRef = useRef<HTMLInputElement>(null);
-  const descricaoInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (evento && isOpen) {
@@ -153,12 +109,12 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
       setStatus(evento.status);
       setTipoEvento(inferEventType(evento));
       setCategoria(inferEventCategory(evento));
-      setCargaHorariaInput(String(evento.carga_horaria || 20));
-      setLimiteVagasInput(String(evento.limite_vagas || 100));
+      setCargaHoraria(evento.carga_horaria || 20);
+      setLimiteVagas(evento.limite_vagas || 100);
       setBannerUrl(evento.banner_url || null);
       setCoOrganizadoresIds(evento.co_organizadores_ids || []);
       setEmiteCertificado(evento.emite_certificado !== false);
-      setPercentualMinimoInput(String(evento.percentual_minimo_presenca ?? 75));
+      setPercentualMinimo(evento.percentual_minimo_presenca ?? 75);
 
       const evActs = atividades.filter((a) => a.id_evento === evento.id_evento);
       setSubatividades(
@@ -174,14 +130,6 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
       setLoadedLogs(logs.filter((l) => l.id_evento === evento.id_evento));
       setImageError(null);
       setFormError(null);
-      setNomeError(null);
-      setLocalError(null);
-      setDataError(null);
-      setHorarioError(null);
-      setCargaHorariaError(null);
-      setLimiteVagasError(null);
-      setPercentualMinimoError(null);
-      setDescricaoError(null);
       setIsSubmitting(false);
       setConfirmDelete(false);
       setIsDeleting(false);
@@ -262,71 +210,6 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
     e.preventDefault();
     if (isSubmitting) return;
 
-    const nextNomeError = nome.trim().length >= 3 ? null : 'Informe um nome com pelo menos 3 caracteres.';
-    const nextLocalError = local.trim() ? null : 'O local do evento é obrigatório.';
-    const nextDataError = data.trim() ? null : 'A data do evento é obrigatória.';
-    const nextHorarioError = horario.trim() ? null : 'O horário do evento é obrigatório.';
-    const workloadValidation = validateStrictIntInput(
-      cargaHorariaInput,
-      'A carga horária',
-      1,
-      500,
-      'h'
-    );
-    const capacityValidation = validateStrictIntInput(
-      limiteVagasInput,
-      'O limite de vagas',
-      1,
-      5000,
-      ''
-    );
-    const minPercentValidation = emiteCertificado
-      ? validateStrictIntInput(percentualMinimoInput, 'A presença mínima', 0, 100, '%')
-      : { value: 0, error: null };
-    const nextDescricaoError = descricao.trim() ? null : 'A descrição do evento é obrigatória.';
-
-    setNomeError(nextNomeError);
-    setLocalError(nextLocalError);
-    setDataError(nextDataError);
-    setHorarioError(nextHorarioError);
-    setCargaHorariaError(workloadValidation.error);
-    setLimiteVagasError(capacityValidation.error);
-    setPercentualMinimoError(minPercentValidation.error);
-    setDescricaoError(nextDescricaoError);
-
-    if (nextNomeError) {
-      nomeInputRef.current?.focus();
-      return;
-    }
-    if (nextLocalError) {
-      localInputRef.current?.focus();
-      return;
-    }
-    if (nextDataError) {
-      dataInputRef.current?.focus();
-      return;
-    }
-    if (nextHorarioError) {
-      horarioInputRef.current?.focus();
-      return;
-    }
-    if (workloadValidation.error || workloadValidation.value === null) {
-      cargaHorariaInputRef.current?.focus();
-      return;
-    }
-    if (capacityValidation.error || capacityValidation.value === null) {
-      limiteVagasInputRef.current?.focus();
-      return;
-    }
-    if (emiteCertificado && (minPercentValidation.error || minPercentValidation.value === null)) {
-      percentualMinimoInputRef.current?.focus();
-      return;
-    }
-    if (nextDescricaoError) {
-      descricaoInputRef.current?.focus();
-      return;
-    }
-
     setIsSubmitting(true);
     setFormError(null);
     setImageError(null);
@@ -351,15 +234,14 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
         status,
         categoria,
         tipo_evento: tipoEvento,
-        carga_horaria: workloadValidation.value,
-        limite_vagas: capacityValidation.value,
+        carga_horaria: Math.max(1, Math.min(200, Number(cargaHoraria) || 20)),
+        limite_vagas: Math.max(5, Math.min(5000, Number(limiteVagas) || 100)),
         banner_url: bannerUrl,
         co_organizadores_ids: coOrganizadoresIds,
         emite_certificado: emiteCertificado,
-        percentual_minimo_presenca:
-          emiteCertificado && minPercentValidation.value !== null
-            ? minPercentValidation.value
-            : 0,
+        percentual_minimo_presenca: emiteCertificado
+          ? Math.max(0, Math.min(100, Math.round(Number(percentualMinimo) || 0)))
+          : 0,
         subatividades: validSubs.length > 0 ? validSubs : undefined,
       });
       onClose();
@@ -415,14 +297,9 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const parsedWorkloadForHelper =
-    validateStrictIntInput(cargaHorariaInput, 'A carga horária', 1, 500, 'h').value ??
-    evento.carga_horaria ??
-    20;
-
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 lg:p-6 overflow-y-auto"
+      className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting && !isDeleting) onClose();
@@ -432,9 +309,9 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-event-modal-title"
-        className="relative w-full max-w-6xl min-[1536px]:max-w-[1380px] max-h-[93dvh] overflow-y-auto overflow-x-hidden bg-white dark:bg-slate-900 backdrop-blur-2xl border border-slate-300 dark:border-white/15 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto"
+        className="relative w-full max-w-6xl max-h-[92dvh] overflow-y-auto bg-white dark:bg-slate-900 backdrop-blur-2xl border border-slate-300 dark:border-white/15 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto"
       >
-        <div className="sticky top-0 z-10 px-4 sm:px-8 pt-4 sm:pt-5 pb-3 border-b border-slate-200 dark:border-white/10 bg-amber-50/95 dark:bg-amber-950/90 backdrop-blur-md rounded-t-2xl sm:rounded-t-3xl space-y-3">
+        <div className="px-4 sm:px-8 pt-4 sm:pt-5 pb-3 border-b border-slate-200 dark:border-white/10 bg-amber-50/80 dark:bg-amber-950/40 rounded-t-2xl sm:rounded-t-3xl space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/60 border border-amber-300/70 dark:border-amber-700/50 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
@@ -447,7 +324,7 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                 >
                   Editando: {evento.titulo}
                 </h2>
-                <p className="text-xs text-slate-700 dark:text-slate-300 truncate">
+                <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
                   Organizador: {evento.organizador_nome || 'Docente IFCE'}
                 </p>
               </div>
@@ -542,8 +419,8 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-6 lg:p-8 flex flex-col lg:flex-row gap-6 lg:gap-8">
-            <div className="w-full lg:w-80 xl:w-[340px] min-[1536px]:w-[360px] shrink-0 space-y-5">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-8 flex flex-col lg:flex-row gap-6 lg:gap-8">
+            <div className="w-full lg:w-72 xl:w-80 shrink-0 space-y-5">
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -604,7 +481,7 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                       titulo: nome.trim() || evento.titulo,
                       tipoEvento,
                       categoria,
-                      cargaHoraria: parsedWorkloadForHelper,
+                      cargaHoraria,
                       modalidade: evento.modalidade,
                       variant: nextVariant,
                     });
@@ -701,53 +578,22 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                   <div>
                     <label
                       htmlFor="edit-event-min-pct"
-                      className="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 mb-1"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
                     >
                       Presença mínima exigida (%)
                     </label>
                     <input
-                      ref={percentualMinimoInputRef}
                       id="edit-event-min-pct"
-                      type="text"
-                      inputMode="numeric"
-                      value={percentualMinimoInput}
-                      onChange={(e) => {
-                        setPercentualMinimoInput(e.target.value);
-                        if (percentualMinimoError) {
-                          setPercentualMinimoError(
-                            validateStrictIntInput(
-                              e.target.value,
-                              'A presença mínima',
-                              0,
-                              100,
-                              '%'
-                            ).error
-                          );
-                        }
-                      }}
-                      onBlur={() =>
-                        setPercentualMinimoError(
-                          validateStrictIntInput(
-                            percentualMinimoInput,
-                            'A presença mínima',
-                            0,
-                            100,
-                            '%'
-                          ).error
-                        )
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={percentualMinimo}
+                      onChange={(e) =>
+                        setPercentualMinimo(Math.max(0, Math.min(100, Number(e.target.value) || 0)))
                       }
-                      aria-invalid={Boolean(percentualMinimoError)}
-                      className={`w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[42px] ${
-                        percentualMinimoError
-                          ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                          : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                      }`}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-600"
                     />
-                    {percentualMinimoError && (
-                      <p role="alert" className="mt-1 text-[11px] font-semibold text-red-700 dark:text-red-400">
-                        {percentualMinimoError}
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
@@ -809,154 +655,64 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
             <div className="flex-1 space-y-4 min-w-0">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
                 <div className="md:col-span-7">
-                  <label
-                    htmlFor="edit-event-nome"
-                    className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
-                  >
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                     Nome do Evento
                   </label>
                   <input
-                    ref={nomeInputRef}
-                    id="edit-event-nome"
                     type="text"
                     value={nome}
-                    onChange={(e) => {
-                      setNome(e.target.value);
-                      if (nomeError) {
-                        setNomeError(
-                          e.target.value.trim().length >= 3
-                            ? null
-                            : 'Informe um nome com pelo menos 3 caracteres.'
-                        );
-                      }
-                    }}
-                    aria-invalid={Boolean(nomeError)}
-                    className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px] ${
-                      nomeError
-                        ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                        : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                    }`}
+                    onChange={(e) => setNome(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px]"
                     required
                   />
-                  {nomeError && (
-                    <p role="alert" className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400">
-                      {nomeError}
-                    </p>
-                  )}
                 </div>
 
                 <div className="md:col-span-5">
-                  <label
-                    htmlFor="edit-event-local"
-                    className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
-                  >
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                     Local
                   </label>
                   <input
-                    ref={localInputRef}
-                    id="edit-event-local"
                     type="text"
                     value={local}
-                    onChange={(e) => {
-                      setLocal(e.target.value);
-                      if (localError) {
-                        setLocalError(e.target.value.trim() ? null : 'O local do evento é obrigatório.');
-                      }
-                    }}
-                    aria-invalid={Boolean(localError)}
-                    className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px] ${
-                      localError
-                        ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                        : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                    }`}
+                    onChange={(e) => setLocal(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px]"
                     required
                   />
-                  {localError && (
-                    <p role="alert" className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400">
-                      {localError}
-                    </p>
-                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
                 <div>
-                  <label
-                    htmlFor="edit-event-data"
-                    className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
-                  >
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                     Data
                   </label>
                   <input
-                    ref={dataInputRef}
-                    id="edit-event-data"
                     type="text"
                     value={data}
-                    onChange={(e) => {
-                      setData(e.target.value);
-                      if (dataError) {
-                        setDataError(e.target.value.trim() ? null : 'A data do evento é obrigatória.');
-                      }
-                    }}
-                    aria-invalid={Boolean(dataError)}
-                    className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px] ${
-                      dataError
-                        ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                        : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                    }`}
+                    onChange={(e) => setData(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px]"
                     required
                   />
-                  {dataError && (
-                    <p role="alert" className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400">
-                      {dataError}
-                    </p>
-                  )}
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="edit-event-horario"
-                    className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
-                  >
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                     Horário
                   </label>
                   <input
-                    ref={horarioInputRef}
-                    id="edit-event-horario"
                     type="text"
                     value={horario}
-                    onChange={(e) => {
-                      setHorario(e.target.value);
-                      if (horarioError) {
-                        setHorarioError(
-                          e.target.value.trim() ? null : 'O horário do evento é obrigatório.'
-                        );
-                      }
-                    }}
-                    aria-invalid={Boolean(horarioError)}
-                    className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px] ${
-                      horarioError
-                        ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                        : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                    }`}
+                    onChange={(e) => setHorario(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px]"
                     required
                   />
-                  {horarioError && (
-                    <p role="alert" className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400">
-                      {horarioError}
-                    </p>
-                  )}
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="edit-event-categoria"
-                    className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
-                  >
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                     Categoria Acadêmica
                   </label>
                   <select
-                    id="edit-event-categoria"
                     value={categoria}
                     onChange={(e) => setCategoria(e.target.value as CategoriaEvento)}
                     className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
@@ -970,114 +726,33 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label
-                      htmlFor="edit-event-carga"
-                      className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate"
-                    >
+                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate">
                       Carga (h)
                     </label>
                     <input
-                      ref={cargaHorariaInputRef}
-                      id="edit-event-carga"
-                      type="text"
-                      inputMode="numeric"
-                      value={cargaHorariaInput}
-                      onChange={(e) => {
-                        setCargaHorariaInput(e.target.value);
-                        if (cargaHorariaError) {
-                          setCargaHorariaError(
-                            validateStrictIntInput(
-                              e.target.value,
-                              'A carga horária',
-                              1,
-                              500,
-                              'h'
-                            ).error
-                          );
-                        }
-                      }}
-                      onBlur={() =>
-                        setCargaHorariaError(
-                          validateStrictIntInput(
-                            cargaHorariaInput,
-                            'A carga horária',
-                            1,
-                            500,
-                            'h'
-                          ).error
-                        )
-                      }
-                      aria-invalid={Boolean(cargaHorariaError)}
-                      className={`w-full px-3 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px] ${
-                        cargaHorariaError
-                          ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                          : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                      }`}
+                      type="number"
+                      min={1}
+                      max={200}
+                      value={cargaHoraria}
+                      onChange={(e) => setCargaHoraria(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
+                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="edit-event-vagas"
-                      className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate"
-                    >
+                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate">
                       Vagas
                     </label>
                     <input
-                      ref={limiteVagasInputRef}
-                      id="edit-event-vagas"
-                      type="text"
-                      inputMode="numeric"
-                      value={limiteVagasInput}
-                      onChange={(e) => {
-                        setLimiteVagasInput(e.target.value);
-                        if (limiteVagasError) {
-                          setLimiteVagasError(
-                            validateStrictIntInput(
-                              e.target.value,
-                              'O limite de vagas',
-                              1,
-                              5000,
-                              ''
-                            ).error
-                          );
-                        }
-                      }}
-                      onBlur={() =>
-                        setLimiteVagasError(
-                          validateStrictIntInput(
-                            limiteVagasInput,
-                            'O limite de vagas',
-                            1,
-                            5000,
-                            ''
-                          ).error
-                        )
-                      }
-                      aria-invalid={Boolean(limiteVagasError)}
-                      className={`w-full px-3 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px] ${
-                        limiteVagasError
-                          ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                          : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                      }`}
+                      type="number"
+                      min={5}
+                      max={5000}
+                      value={limiteVagas}
+                      onChange={(e) => setLimiteVagas(Math.max(5, Math.min(5000, Number(e.target.value) || 5)))}
+                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
                     />
                   </div>
                 </div>
               </div>
-
-              {(cargaHorariaError || limiteVagasError) && (
-                <div className="space-y-1">
-                  {cargaHorariaError && (
-                    <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-400">
-                      {cargaHorariaError}
-                    </p>
-                  )}
-                  {limiteVagasError && (
-                    <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-400">
-                      {limiteVagasError}
-                    </p>
-                  )}
-                </div>
-              )}
 
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -1187,45 +862,30 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                     {subatividades.map((sub, idx) => (
                       <div
                         key={sub.id_atividade || `new-${idx}`}
-                        className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-300 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 items-center"
+                        className="p-2.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-300 dark:border-white/10 grid grid-cols-1 md:grid-cols-12 gap-2 items-center"
                       >
-                        <div className="sm:col-span-2 md:col-span-5 min-w-0">
-                          <span className="block md:hidden text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            Subatividade #{idx + 1}
-                          </span>
-                          <input
-                            type="text"
-                            value={sub.titulo}
-                            onChange={(e) => handleUpdateSubatividade(idx, { titulo: e.target.value })}
-                            placeholder={`Nome da subatividade #${idx + 1}`}
-                            className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-600 min-h-[38px]"
-                          />
-                        </div>
-                        <div className="md:col-span-2 min-w-0">
-                          <span className="block md:hidden text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            Dia
-                          </span>
-                          <input
-                            type="text"
-                            value={sub.dia}
-                            onChange={(e) => handleUpdateSubatividade(idx, { dia: e.target.value })}
-                            placeholder="Dia (ex: 20/10/2026)"
-                            className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600 min-h-[38px]"
-                          />
-                        </div>
-                        <div className="md:col-span-2 min-w-0">
-                          <span className="block md:hidden text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            Horário
-                          </span>
-                          <input
-                            type="text"
-                            value={sub.horario}
-                            onChange={(e) => handleUpdateSubatividade(idx, { horario: e.target.value })}
-                            placeholder="Horário"
-                            className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600 min-h-[38px]"
-                          />
-                        </div>
-                        <div className="sm:col-span-2 md:col-span-3 flex items-center justify-between gap-2 px-1">
+                        <input
+                          type="text"
+                          value={sub.titulo}
+                          onChange={(e) => handleUpdateSubatividade(idx, { titulo: e.target.value })}
+                          placeholder={`Nome da subatividade #${idx + 1}`}
+                          className="md:col-span-5 px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-600"
+                        />
+                        <input
+                          type="text"
+                          value={sub.dia}
+                          onChange={(e) => handleUpdateSubatividade(idx, { dia: e.target.value })}
+                          placeholder="Dia (ex: 20/10/2026)"
+                          className="md:col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600"
+                        />
+                        <input
+                          type="text"
+                          value={sub.horario}
+                          onChange={(e) => handleUpdateSubatividade(idx, { horario: e.target.value })}
+                          placeholder="Horário"
+                          className="md:col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600"
+                        />
+                        <div className="md:col-span-3 flex items-center justify-between gap-2 px-1">
                           <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer min-w-0">
                             <input
                               type="checkbox"
@@ -1233,7 +893,7 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                               onChange={(e) =>
                                 handleUpdateSubatividade(idx, { conta_percentual: e.target.checked })
                               }
-                              className="w-4 h-4 rounded text-emerald-600 border-slate-400 cursor-pointer shrink-0"
+                              className="w-3.5 h-3.5 rounded text-emerald-600 border-slate-400 cursor-pointer shrink-0"
                             />
                             <span className="truncate">Conta % p/ cert.</span>
                           </label>
@@ -1241,10 +901,10 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleRemoveSubatividade(idx)}
-                              className="p-2 rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 cursor-pointer shrink-0"
+                              className="p-1.5 rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 cursor-pointer shrink-0"
                               aria-label={`Remover subatividade ${idx + 1}`}
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
@@ -1255,38 +915,16 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
               </div>
 
               <div>
-                <label
-                  htmlFor="edit-event-descricao"
-                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
-                >
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                   Descrição do Evento
                 </label>
                 <textarea
-                  ref={descricaoInputRef}
-                  id="edit-event-descricao"
                   rows={4}
                   value={descricao}
-                  onChange={(e) => {
-                    setDescricao(e.target.value);
-                    if (descricaoError) {
-                      setDescricaoError(
-                        e.target.value.trim() ? null : 'A descrição do evento é obrigatória.'
-                      );
-                    }
-                  }}
-                  aria-invalid={Boolean(descricaoError)}
-                  className={`w-full p-3.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none resize-y min-h-[112px] font-medium transition-all ${
-                    descricaoError
-                      ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                      : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                  }`}
+                  onChange={(e) => setDescricao(e.target.value)}
+                  className="w-full p-3.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none resize-y min-h-[112px] font-medium transition-all"
                   required
                 />
-                {descricaoError && (
-                  <p role="alert" className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400">
-                    {descricaoError}
-                  </p>
-                )}
               </div>
 
               {formError && (

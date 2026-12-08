@@ -89,8 +89,8 @@ export type BadgeEmblemType =
   | 'star_seal';
 
 export interface BadgeRankTier {
-  rank: number; // 1..5
-  roman: 'I' | 'II' | 'III' | 'IV' | 'V';
+  rank: number; // 1..8
+  roman: 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' | 'VIII';
   threshold: number;
   unlocked: boolean;
   requirementLabel: string;
@@ -105,7 +105,7 @@ export interface BadgeFamily {
   shape: BadgeShape;
   emblemType: BadgeEmblemType;
   currentValue: number;
-  unlockedRank: number; // 0 if none unlocked, 1..5 highest unlocked rank
+  unlockedRank: number; // 0 if none unlocked, 1..8 highest unlocked rank
   nextTarget: number | null;
   progressToNextPercent: number;
   ranks: BadgeRankTier[];
@@ -114,7 +114,7 @@ export interface BadgeFamily {
 export interface CardBadgeSlot {
   slotIndex: number; // 0..4
   family: BadgeFamily | null;
-  displayRank: number; // 0 if locked/empty, 1..5 if unlocked
+  displayRank: number; // 0 if locked/empty, 1..8 if unlocked
   isPinned: boolean;
 }
 
@@ -778,12 +778,15 @@ function computeRawStatsForUser(
   };
 }
 
-export const ROMAN_RANKS: Array<'I' | 'II' | 'III' | 'IV' | 'V'> = [
+export const ROMAN_RANKS: Array<'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' | 'VIII'> = [
   'I',
   'II',
   'III',
   'IV',
   'V',
+  'VI',
+  'VII',
+  'VIII',
 ];
 
 function buildBadgeFamilies(metrics: {
@@ -816,7 +819,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'hexagon',
       emblemType: 'quill',
       currentValue: metrics.certificadosLiberados,
-      thresholds: [1, 2, 4, 7, 12],
+      thresholds: [1, 2, 3, 5, 7, 10, 14, 20],
       formatReq: (t) => `${t} ${t === 1 ? 'certificado' : 'certificados'}`,
     },
     {
@@ -828,7 +831,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'hexagon',
       emblemType: 'torch',
       currentValue: metrics.eventosConcluidos,
-      thresholds: [1, 2, 4, 7, 12],
+      thresholds: [1, 2, 3, 5, 8, 12, 16, 24],
       formatReq: (t) => `${t} ${t === 1 ? 'evento' : 'eventos'}`,
     },
     {
@@ -840,7 +843,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'square',
       emblemType: 'helmet_cap',
       currentValue: metrics.attendanceAndStreak,
-      thresholds: [1, 3, 5, 8, 12],
+      thresholds: [1, 2, 3, 5, 8, 11, 15, 20],
       formatReq: (t) => `${t} ${t === 1 ? 'presença' : 'presenças'}`,
     },
     {
@@ -852,8 +855,32 @@ function buildBadgeFamilies(metrics: {
       shape: 'circle',
       emblemType: 'book',
       currentValue: metrics.horasComplementares,
-      thresholds: [4, 16, 36, 60, 100],
+      thresholds: [4, 12, 24, 40, 60, 90, 120, 160],
       formatReq: (t) => `${t}h acumuladas`,
+    },
+    {
+      id: 'implacavel',
+      name: 'IMPLACÁVEL',
+      title: 'Implacável',
+      description: 'Ascensão contínua de experiência (XP) na jornada institucional.',
+      unitLabel: 'XP',
+      shape: 'circle',
+      emblemType: 'spartan',
+      currentValue: metrics.xpTotal,
+      thresholds: [150, 350, 700, 1300, 2100, 3200, 4500, 6000],
+      formatReq: (t) => `${t.toLocaleString('pt-BR')} XP`,
+    },
+    {
+      id: 'pesquisador',
+      name: 'PESQUISADOR',
+      title: 'Pesquisador',
+      description: 'Atuação destacada nos eixos de Pesquisa científica e Extensão.',
+      unitLabel: 'participações',
+      shape: 'hexagon',
+      emblemType: 'atom',
+      currentValue: metrics.scienceAndExtensionCount,
+      thresholds: [1, 2, 3, 5, 7, 9, 12, 16],
+      formatReq: (t) => `${t} ${t === 1 ? 'evento' : 'eventos'} P&E`,
     },
     {
       id: 'voz_ativa',
@@ -864,7 +891,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'square',
       emblemType: 'star_seal',
       currentValue: metrics.feedbackCount,
-      thresholds: [1, 2, 4, 6, 10],
+      thresholds: [1, 2, 3, 5, 7, 10, 13, 18],
       formatReq: (t) => `${t} ${t === 1 ? 'avaliação' : 'avaliações'}`,
     },
   ];
