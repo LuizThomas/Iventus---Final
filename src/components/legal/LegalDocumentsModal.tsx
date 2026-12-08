@@ -65,12 +65,12 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="legal-modal-title"
-        className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/35 dark:shadow-black/80 iv-modal-in overflow-hidden my-auto"
+        className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-300 dark:border-white/10 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/35 dark:shadow-black/80 iv-modal-in overflow-hidden my-auto"
       >
         {/* Header */}
-        <div className="flex items-start sm:items-center justify-between gap-3 px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-slate-900/90 shrink-0">
+        <div className="flex items-start sm:items-center justify-between gap-3 px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-300 dark:border-white/10 bg-slate-100/90 dark:bg-slate-900/90 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800/70 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
               <Scale className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -80,7 +80,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
               >
                 Central Jurídica, Privacidade e Conformidade (LGPD)
               </h2>
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 truncate">
                 IFCE Iventus · Transparência Institucional e Marco Civil da Internet (Lei nº 12.965/2014)
               </p>
             </div>
@@ -89,7 +89,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar central jurídica"
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-slate-300 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -99,7 +99,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
         <div
           role="tablist"
           aria-label="Documentos legais disponíveis"
-          className="px-4 sm:px-7 py-2.5 border-b border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-slate-900/70 flex items-center gap-1.5 overflow-x-auto shrink-0"
+          className="px-4 sm:px-7 py-2.5 border-b border-slate-300 dark:border-white/10 bg-white/90 dark:bg-slate-900/70 flex items-center gap-1.5 overflow-x-auto shrink-0"
         >
           {LEGAL_TABS.map(({ id, label, icon: Icon }) => {
             const isSelected = activeTab === id;
@@ -113,7 +113,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
                 className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer shrink-0 min-h-[38px] ${
                   isSelected
                     ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-800'
+                    : 'bg-slate-100 dark:bg-slate-800/70 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -159,7 +159,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
                   2. Finalidade Exclusiva e Não Comercialização
                 </h3>
                 <p>
-                  Seus dados pessoais são utilizados <strong>exclusivamente</strong> para: (a) gerenciar inscrições e vagas em eventos científicos e extensionistas; (b) registrar frequência e emitir certificados digitais com verificação pública de autenticidade; (c) contabilizar carga horária complementar e o passaporte acadêmico; e (d) manter a segurança da conta. Jamais vendemos, alugamos ou compartilhamos seus dados para publicidade ou terceiros comerciais.
+                  Seus dados pessoais são utilizados <strong>exclusivamente</strong> para: (a) gerenciar inscrições e vagas em eventos científicos e extensionistas; (b) registrar frequência e emitir certificados digitais com verificação pública de autenticidade; (c) contabilizar carga horária complementar e progresso acadêmico; e (d) manter a segurança da conta. Jamais vendemos, alugamos ou compartilhamos seus dados para publicidade ou terceiros comerciais.
                 </p>
               </section>
 
@@ -179,15 +179,15 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
                 <p>
                   Nos termos do Art. 18 da LGPD, você tem direito a confirmar a existência de tratamento, acessar seus dados, corrigir informações incompletas ou desatualizadas (direto na aba <em>Configurações de Perfil</em>), solicitar portabilidade, revogar consentimentos opcionais ou requerer a eliminação/anonimização de dados não vinculados a obrigações legais de registro de certificados.
                 </p>
-                <div className="p-3.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-white/10 text-xs space-y-1">
+                <div className="p-3.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-300 dark:border-white/10 text-xs space-y-1">
                   <p className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <Mail className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     Canal do Encarregado pelo Tratamento de Dados (DPO)
                   </p>
                   <p>
                     E-mail DPO: <strong className="font-mono">dpo@ifce-iventus.edu.br</strong> · Jurídico: <strong className="font-mono">juridico@ifce-iventus.edu.br</strong> · Suporte: <strong className="font-mono">suporte@ifce-iventus.edu.br</strong>
                   </p>
-                  <p className="text-slate-500 dark:text-slate-400">
+                  <p className="text-slate-600 dark:text-slate-400">
                     Controlador: IFCE Iventus · Gestão Acadêmica (CNPJ institucional modelo: 10.744.098/0001-45 · Alameda José Quintino, s/n, Prado, Cedro - CE).
                   </p>
                 </div>
@@ -355,8 +355,8 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-7 py-3.5 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-slate-900/90 flex items-center justify-between gap-3 shrink-0">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="px-5 sm:px-7 py-3.5 border-t border-slate-300 dark:border-white/10 bg-slate-100/90 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
             Última atualização: Versão 2026.1 · Conformidade LGPD & WCAG 2.1 AA
           </p>
           <button

@@ -295,7 +295,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center iv-fade-up">
         {/* Left Side: Brand Banner */}
         <div className="flex flex-col items-center text-center lg:items-start lg:text-left space-y-5 lg:pl-6">
-          <div className="p-3 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-md inline-flex items-center justify-center transition-transform duration-300 hover:scale-105">
+          <div className="p-3 bg-white/95 dark:bg-slate-900/80 backdrop-blur-md rounded-3xl border border-slate-300 dark:border-slate-800/80 shadow-md inline-flex items-center justify-center transition-transform duration-300 hover:scale-105">
             <Logo size="xl" showText={false} />
           </div>
 
@@ -303,13 +303,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <h1 className="text-3xl lg:text-4xl font-extrabold text-[#15803d] dark:text-emerald-400 tracking-tight">
               IFCE Iventus
             </h1>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
+            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
               Plataforma institucional de eventos científicos e acadêmicos do IFCE
             </p>
           </div>
 
-          <div className="hidden sm:block pt-4 border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-            <p className="font-semibold text-slate-700 dark:text-slate-200">
+          <div className="hidden sm:block pt-4 border-t border-slate-300 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 max-w-sm">
+            <p className="font-semibold text-slate-800 dark:text-slate-200">
               Instituto Federal de Educação, Ciência e Tecnologia do Ceará
             </p>
             <p className="mt-1 leading-relaxed">
@@ -321,18 +321,18 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
         {/* Right Side: Initial Admin Setup OR Login Card */}
         <div className="w-full max-w-md mx-auto">
-          <div className="bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 iv-zenith-card shadow-xl p-6 sm:p-9">
+          <div className="bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-300 dark:border-slate-800/80 iv-zenith-card shadow-xl p-5 sm:p-9">
             {needsAdminSetup ? (
               <div>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
                     <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50 leading-tight">
                       Configuração Inicial
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       Cadastre o primeiro Administrador no banco de dados.
                     </p>
                   </div>
@@ -358,14 +358,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       value={adminNome}
                       onChange={(e) => setAdminNome(e.target.value)}
                       placeholder="Ex: Coordenação de TI IFCE"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 outline-none min-h-[42px]"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none min-h-[42px]"
                       required
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="admin-setup-email"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                      className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1"
                     >
                       E-mail institucional
                     </label>
@@ -375,14 +375,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       value={adminEmail}
                       onChange={(e) => setAdminEmail(e.target.value)}
                       placeholder="admin@ifce.edu.br"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 outline-none min-h-[42px]"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none min-h-[42px]"
                       required
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="admin-setup-siape"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                      className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1"
                     >
                       Registro / SIAPE
                     </label>
@@ -391,13 +391,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       type="text"
                       value={adminMatricula}
                       onChange={(e) => setAdminMatricula(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 outline-none font-mono min-h-[42px]"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none font-mono min-h-[42px]"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="admin-setup-senha"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                      className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1"
                     >
                       Senha forte (mínimo 8 caracteres)
                     </label>
@@ -408,7 +408,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       onChange={(e) => setAdminSenha(e.target.value)}
                       placeholder="••••••••"
                       minLength={8}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 outline-none min-h-[42px]"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none min-h-[42px]"
                       required
                     />
                   </div>
@@ -493,7 +493,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                             <KeyRound className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
                             <span>Confirmar com código de 6 dígitos enviado por e-mail:</span>
                           </label>
-                          <div className="flex gap-2">
+                          <div className="flex flex-col sm:flex-row gap-2">
                             <input
                               id="login-otp-code"
                               type="text"
@@ -506,7 +506,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                               }}
                               placeholder="000000"
                               disabled={isVerifyingOtp}
-                              className="flex-1 px-3 py-2 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-center font-mono text-sm font-extrabold tracking-[0.25em] text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-600 min-h-[38px]"
+                              className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-center font-mono text-sm font-extrabold tracking-[0.25em] text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:border-emerald-600 min-h-[38px]"
                             />
                             <button
                               type="button"
@@ -551,8 +551,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                           <div
                             className={`p-3 rounded-lg text-[11px] font-semibold space-y-2 ${
                               resendResult.type === 'success'
-                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
-                                : 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800'
+                                : 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-800'
                             }`}
                           >
                             <p>{resendResult.message}</p>
@@ -578,7 +578,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   <div>
                     <label
                       htmlFor="login-email"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                      className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5"
                     >
                       E-mail
                     </label>
@@ -592,7 +592,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       }}
                       placeholder="exemplo@ifce.edu.br"
                       disabled={isLoading}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all shadow-2xs font-medium min-h-[42px]"
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium min-h-[42px]"
                       required
                     />
                   </div>
@@ -600,7 +600,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   <div>
                     <label
                       htmlFor="login-password"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                      className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5"
                     >
                       Senha
                     </label>
@@ -615,13 +615,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         }}
                         placeholder="••••••••"
                         disabled={isLoading}
-                        className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all shadow-2xs font-medium min-h-[42px]"
+                        className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium min-h-[42px]"
                         required
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
                         aria-label="Mostrar ou ocultar senha"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -633,7 +633,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     <button
                       type="button"
                       onClick={onGoToForgotPassword}
-                      className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-semibold transition-colors cursor-pointer"
+                      className="text-xs text-emerald-800 dark:text-emerald-400 hover:underline font-semibold transition-colors cursor-pointer"
                     >
                       Esqueceu a senha?
                     </button>
@@ -656,12 +656,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </form>
 
                 <div className="mt-6 text-center text-xs">
-                  <p className="text-slate-600 dark:text-slate-400 font-medium">
+                  <p className="text-slate-700 dark:text-slate-400 font-medium">
                     Não tem uma conta?{' '}
                     <button
                       type="button"
                       onClick={onGoToRegister}
-                      className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline transition-colors cursor-pointer"
+                      className="font-bold text-emerald-800 dark:text-emerald-400 hover:underline transition-colors cursor-pointer"
                     >
                       Cadastre-se grátis
                     </button>
@@ -669,8 +669,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </div>
 
                 {demoMode && (
-                  <div className="mt-6 pt-5 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 text-center">
+                  <div className="mt-6 pt-5 border-t border-slate-300 dark:border-slate-800 space-y-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 text-center">
                       Acesso Rápido (Modo Demonstração)
                     </p>
                     <div className="grid grid-cols-2 gap-2">
@@ -678,9 +678,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         type="button"
                         disabled={isLoading}
                         onClick={() => handleQuickLogin('luiz.thomas@gmail.com')}
-                        className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-center text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-800 dark:hover:text-emerald-300 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
+                        className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-300 dark:border-slate-700 hover:border-emerald-400 text-center text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:text-emerald-900 dark:hover:text-emerald-300 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
                       >
-                        <User className="w-4 h-4 mx-auto mb-1 text-emerald-600 dark:text-emerald-400" />
+                        <User className="w-4 h-4 mx-auto mb-1 text-emerald-700 dark:text-emerald-400" />
                         <span>Aluno Verificado</span>
                       </button>
 
@@ -688,9 +688,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         type="button"
                         disabled={isLoading}
                         onClick={() => handleQuickLogin('saulo_bezerra@gmail.com')}
-                        className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-center text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-800 dark:hover:text-emerald-300 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
+                        className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-300 dark:border-slate-700 hover:border-emerald-400 text-center text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:text-emerald-900 dark:hover:text-emerald-300 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
                       >
-                        <GraduationCap className="w-4 h-4 mx-auto mb-1 text-emerald-600 dark:text-emerald-400" />
+                        <GraduationCap className="w-4 h-4 mx-auto mb-1 text-emerald-700 dark:text-emerald-400" />
                         <span>Prof. Aprovado</span>
                       </button>
                     </div>
@@ -700,9 +700,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         type="button"
                         disabled={isLoading}
                         onClick={() => handleQuickLogin('lucas.nogueira@ifce.edu.br')}
-                        className="p-2.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 text-center text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-800 dark:hover:text-emerald-300 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
+                        className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-300 dark:border-slate-700 hover:border-emerald-400 text-center text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:text-emerald-900 dark:hover:text-emerald-300 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
                       >
-                        <ShieldCheck className="w-4 h-4 mx-auto mb-1 text-emerald-600 dark:text-emerald-400" />
+                        <ShieldCheck className="w-4 h-4 mx-auto mb-1 text-emerald-700 dark:text-emerald-400" />
                         <span>Administrador</span>
                       </button>
 
@@ -710,9 +710,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         type="button"
                         disabled={isLoading}
                         onClick={() => handleQuickLogin('rodrigo.maia@ifce.edu.br')}
-                        className="p-2.5 rounded-xl bg-amber-50/75 dark:bg-amber-950/45 hover:bg-amber-100/80 dark:hover:bg-amber-900/55 border border-amber-200 dark:border-amber-800 text-center text-[11px] font-semibold text-amber-900 dark:text-amber-200 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
+                        className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 hover:bg-amber-100 dark:hover:bg-amber-900/55 border border-amber-300 dark:border-amber-800 text-center text-[11px] font-semibold text-amber-900 dark:text-amber-200 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer min-h-[56px]"
                       >
-                        <Clock className="w-4 h-4 mx-auto mb-1 text-amber-600 dark:text-amber-400" />
+                        <Clock className="w-4 h-4 mx-auto mb-1 text-amber-700 dark:text-amber-400" />
                         <span>Prof. Pendente</span>
                       </button>
                     </div>

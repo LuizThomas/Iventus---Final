@@ -523,14 +523,14 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   return (
     <div className="space-y-4 sm:space-y-5 iv-fade-up">
       {/* Top Event Header + Search + Actions */}
-      <div className="bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 p-4 sm:p-5 space-y-4">
+      <div className="bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 p-4 sm:p-5 space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           {/* Left Event Identity (Matching Reference Screenshot) */}
           <div className="flex items-start gap-3.5 min-w-0">
             <div
               className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
                 theme?.iconBoxClass ||
-                'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
               }`}
             >
               <EventIcon className="w-5 h-5" />
@@ -540,7 +540,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 {activeEvento ? activeEvento.titulo : 'Controle de Frequência'}
               </h1>
               {activeEvento ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span>
                     Eixo {activeEvento.categoria || 'Acadêmico'} ·{' '}
                     {activeEvento.organizador_nome || 'Coordenação IFCE'}
@@ -552,7 +552,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       </span>
                     )}
                   <span>·</span>
-                  <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="font-mono tabular-nums font-semibold text-emerald-800 dark:text-emerald-400">
                     {emitsCertificates
                       ? `Certificado ≥ ${minPercentRequired}%`
                       : 'Sem emissão de certificado'}
@@ -560,14 +560,14 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   {retentionLabel && (
                     <>
                       <span>·</span>
-                      <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400 font-semibold">
+                      <span className="font-mono tabular-nums text-amber-800 dark:text-amber-400 font-semibold">
                         {retentionLabel}
                       </span>
                     </>
                   )}
                 </p>
               ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   Nenhum evento disponível no momento.
                 </p>
               )}
@@ -575,16 +575,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </div>
 
           {/* Right Controls: Event Selector + Search Bar + Logs + Batch Certificate */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0">
-            <div className="relative w-full sm:w-56">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 shrink-0 w-full xl:w-auto">
+            <div className="relative w-full sm:w-60">
+              <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar aluno ou matrícula..."
                 aria-label="Buscar participante por nome, matrícula ou e-mail"
-                className="w-full pl-9 pr-3 py-2 bg-slate-50/90 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 rounded-xl border border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all min-h-[40px]"
+                className="w-full pl-9 pr-3 py-2 bg-slate-100/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 rounded-xl border border-slate-300 dark:border-white/10 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all min-h-[40px]"
               />
             </div>
 
@@ -592,9 +592,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenLogsModal}
-                className="px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/90 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] whitespace-nowrap"
+                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] whitespace-nowrap"
               >
-                <History className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <History className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 <span>Logs</span>
               </button>
             )}
@@ -632,7 +632,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         </div>
 
         {/* Event Selector + Venue Bar */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center pt-3 border-t border-slate-100 dark:border-white/10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center pt-3 border-t border-slate-200 dark:border-white/10">
           <div className="lg:col-span-6">
             <select
               aria-label="Selecionar evento para controle de frequência"
@@ -644,7 +644,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   setSelectedSessionId(null);
                 }
               }}
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-500 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none transition-all cursor-pointer min-h-[42px]"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-600 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 outline-none transition-all cursor-pointer min-h-[42px]"
             >
               {sortedEventos.length === 0 && <option value="">Nenhum evento disponível</option>}
               {sortedEventos.map((ev) => {
@@ -668,18 +668,18 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </div>
 
           {activeEvento && (
-            <div className="lg:col-span-6 flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 min-h-[42px]">
+            <div className="lg:col-span-6 flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 min-h-[42px]">
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums font-medium">
-                <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <Calendar className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 {activeEvento.data_formatada || activeEvento.data_inicio}
               </span>
-              <span className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="text-slate-400 dark:text-slate-600">·</span>
               <span className="inline-flex items-center gap-1.5 font-medium truncate">
-                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 <span className="truncate">{activeEvento.local}</span>
               </span>
-              <span className="text-slate-300 dark:text-slate-600">·</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-100">
+              <span className="text-slate-400 dark:text-slate-600">·</span>
+              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                 {eventInscriptions.length} inscritos
               </span>
             </div>
@@ -690,25 +690,25 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         {activeEvento && (
           <div className="space-y-1.5 pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-              <div className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-400">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-500" />
                   {aggregateStats.totalP}P Presentes
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400">
-                  <span className="w-2 h-2 rounded-full bg-amber-400" />
+                <span className="inline-flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-400">
+                  <span className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400" />
                   {aggregateStats.totalJ}J Justificadas
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-bold text-red-600 dark:text-red-400">
-                  <span className="w-2 h-2 rounded-full bg-red-500" />
+                <span className="inline-flex items-center gap-1.5 font-bold text-red-700 dark:text-red-400">
+                  <span className="w-2 h-2 rounded-full bg-red-600 dark:bg-red-500" />
                   {aggregateStats.totalF}F Faltas
                 </span>
               </div>
-              <span className="text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-slate-600 dark:text-slate-400 font-semibold">
                 {eventSessions.length} sessão(ões) · {eligibleInscriptions.length} apto(s) ≥ {minPercentRequired}%
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden flex">
+            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
               {aggregateStats.totalP > 0 && (
                 <div
                   className="h-full bg-emerald-500 transition-all duration-500"
@@ -762,17 +762,17 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       {/* Main Split Matrix: Sessions (Left) + Selected Session Participants (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         {/* Left Column: Sessões (N) */}
-        <div className="lg:col-span-4 bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 p-4 space-y-3">
+        <div className="lg:col-span-4 bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-50">
               Sessões (<span className="font-mono tabular-nums">{eventSessions.length}</span>)
             </h2>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] text-slate-600 dark:text-slate-400">
               Selecione uma atividade
             </span>
           </div>
 
-          <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-0.5">
+          <div className="space-y-2.5 max-h-[340px] lg:max-h-[540px] overflow-y-auto pr-0.5">
             {eventSessions.map((session) => {
               const isSelected = selectedSession?.id_atividade === session.id_atividade;
               const counts = getSessionCounts(session.id_atividade);
@@ -785,20 +785,20 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   onClick={() => setSelectedSessionId(session.id_atividade)}
                   className={`w-full text-left p-3.5 rounded-xl border transition-all duration-200 cursor-pointer space-y-1.5 ${
                     isSelected
-                      ? 'bg-emerald-500/10 dark:bg-emerald-500/12 border-emerald-500/60 dark:border-emerald-400/60 shadow-sm'
-                      : 'bg-slate-50/75 dark:bg-slate-800/45 border-slate-200/80 dark:border-white/10 hover:border-emerald-400/50 dark:hover:border-emerald-500/40'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/12 border-emerald-600 dark:border-emerald-400/60 shadow-sm'
+                      : 'bg-slate-100/75 dark:bg-slate-800/45 border-slate-300 dark:border-white/10 hover:border-emerald-500/70 dark:hover:border-emerald-500/40'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-amber-700 dark:text-amber-400 truncate">
+                    <span className="font-semibold text-amber-800 dark:text-amber-400 truncate">
                       {session.dia || activeEvento?.data_formatada || 'Cronograma'}
                       {session.tipo ? ` · ${session.tipo}` : ''}
                     </span>
                     <span
                       className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                         countsPct
-                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-800'
+                          : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-300'
                       }`}
                     >
                       {countsPct ? 'Conta %' : 'Livre'}
@@ -809,7 +809,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     {session.titulo}
                   </p>
 
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 pt-0.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400 pt-0.5">
                     <span>
                       {counts.p}P · {counts.j}J · {counts.f}F
                     </span>
@@ -827,12 +827,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         </div>
 
         {/* Right Column: Selected Session Roster */}
-        <div className="lg:col-span-8 bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 overflow-hidden">
+        <div className="lg:col-span-8 bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 overflow-hidden">
           {selectedSession && (
-            <div className="p-4 sm:p-5 border-b border-slate-200/80 dark:border-white/10 space-y-3">
+            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-white/10 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                  <p className="text-[11px] font-bold text-amber-800 dark:text-amber-400">
                     {selectedSession.dia || activeEvento?.data_formatada || 'Cronograma Oficial'}
                     {selectedSession.tipo ? ` · ${selectedSession.tipo}` : ''}
                     {selectedSession.horario ? ` · ${selectedSession.horario}` : ''}
@@ -843,7 +843,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-xs font-mono tabular-nums font-bold text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-mono tabular-nums font-bold text-slate-700 dark:text-slate-300">
                     {selectedSessionCounts.p}P · {selectedSessionCounts.j}J · {selectedSessionCounts.f}F
                   </span>
                 </div>
@@ -851,7 +851,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
               {/* Session-specific P/J/F progress bar */}
               {eventInscriptions.length > 0 && (
-                <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden flex">
+                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
                   {selectedSessionCounts.p > 0 && (
                     <div
                       className="h-full bg-emerald-500 transition-all duration-300"
@@ -881,7 +881,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
               {/* Quick Filter Tabs */}
               <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-                <div className="flex items-center gap-1 p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-xl text-xs font-semibold">
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-white/5 rounded-xl text-xs font-semibold">
                   {(
                     [
                       { id: 'TODOS', label: `Todos (${eventInscriptions.length})` },
@@ -896,7 +896,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap min-h-[32px] ${
                         participantFilter === f.id
                           ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs font-bold'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                          : 'text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
                       {f.label}
@@ -927,13 +927,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
           {!isLoadingRoster && !rosterError && filteredInscritos.length === 0 && (
             <div className="p-8 sm:p-12 text-center">
-              <Users className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2.5" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <Users className="w-10 h-10 text-slate-400 dark:text-slate-600 mx-auto mb-2.5" />
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 {eventInscriptions.length === 0
                   ? 'Nenhum participante inscrito neste evento'
                   : 'Nenhum participante corresponde ao filtro'}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 {eventInscriptions.length === 0
                   ? 'Assim que alunos se inscreverem, aparecerão aqui por sessão.'
                   : 'Ajuste a busca ou o filtro selecionado.'}
@@ -942,7 +942,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           )}
 
           {!isLoadingRoster && !rosterError && filteredInscritos.length > 0 && selectedSession && (
-            <div className="divide-y divide-slate-100 dark:divide-white/10">
+            <div className="divide-y divide-slate-200 dark:divide-white/10">
               {filteredInscritos.map((insc) => {
                 const sessionStatus = getInscriptionSessionStatus(
                   insc,
@@ -964,7 +964,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 return (
                   <div
                     key={`matrix-row-${insc.id_inscricao}`}
-                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
+                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/90 dark:hover:bg-white/[0.03] transition-colors"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -972,20 +972,20 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           {insc.usuario_nome || 'Participante'}
                         </p>
                         {existingCert && (
-                          <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                          <span className="text-[10px] font-mono font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-800">
                             {existingCert.codigo_validacao}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 mt-0.5">
                         Matrícula {insc.usuario_matricula || 'S/N'} · Acumulado:{' '}
                         <span
                           className={`font-bold ${
                             stats.percentual >= minPercentRequired
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : stats.percentual > 0
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-slate-600 dark:text-slate-400'
                           }`}
                         >
                           {stats.percentual}%
@@ -1005,10 +1005,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           title="Presente (P)"
                           className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
                             !canManageAttendance
-                              ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                              ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500'
                               : sessionStatus === 'P'
-                              ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
-                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer'
+                              ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                              : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-800 dark:hover:text-emerald-300 cursor-pointer'
                           }`}
                         >
                           P
@@ -1022,10 +1022,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           title="Falta (F)"
                           className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
                             !canManageAttendance
-                              ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                              ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500'
                               : sessionStatus === 'F'
                               ? 'bg-red-600 text-white border-red-700 shadow-sm'
-                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-red-400 hover:text-red-700 dark:hover:text-red-300 cursor-pointer'
+                              : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-red-500 hover:text-red-700 dark:hover:text-red-300 cursor-pointer'
                           }`}
                         >
                           F
@@ -1039,10 +1039,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           title="Falta Justificada (J)"
                           className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
                             !canManageAttendance
-                              ? 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                              ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500'
                               : sessionStatus === 'J'
-                              ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
-                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-amber-400 hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer'
+                              ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
+                              : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-amber-500 hover:text-amber-800 dark:hover:text-amber-300 cursor-pointer'
                           }`}
                         >
                           J
@@ -1072,8 +1072,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           }
                           className={`px-3 h-10 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap border transition-colors ${
                             canManageAttendance && meetsCertThreshold
-                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white border-emerald-200 dark:border-emerald-800 cursor-pointer'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-65'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white border-emerald-300 dark:border-emerald-800 cursor-pointer'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-500 border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-75'
                           }`}
                         >
                           {isIssuing ? (
@@ -1084,7 +1084,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                           <span>{isIssuing ? 'Emitindo...' : 'Emitir'}</span>
                         </button>
                       ) : (
-                        <span className="px-2.5 h-10 rounded-xl text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 inline-flex items-center gap-1 border border-slate-200/70 dark:border-white/5">
+                        <span className="px-2.5 h-10 rounded-xl text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 inline-flex items-center gap-1 border border-slate-300 dark:border-white/5">
                           <Ban className="w-3 h-3" />
                           Sem cert.
                         </span>
@@ -1114,18 +1114,18 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               role="dialog"
               aria-modal="true"
               aria-labelledby="attendance-logs-title"
-              className="w-full max-w-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-2xl overflow-hidden my-auto max-h-[88vh] flex flex-col iv-modal-in"
+              className="w-full max-w-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-300 dark:border-white/10 shadow-2xl overflow-hidden my-auto max-h-[88vh] flex flex-col iv-modal-in"
             >
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h2
                     id="attendance-logs-title"
                     className="font-display text-base font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2"
                   >
-                    <History className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <History className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>Logs de Auditoria</span>
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                     {activeEvento.titulo}
                   </p>
                 </div>
@@ -1133,7 +1133,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   type="button"
                   onClick={() => setIsLogsOpen(false)}
                   aria-label="Fechar logs de auditoria"
-                  className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300 cursor-pointer shrink-0 border border-slate-300 dark:border-white/10"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1141,32 +1141,32 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
               <div className="p-5 overflow-y-auto space-y-2.5 flex-1">
                 {isLoadingLogs ? (
-                  <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500">
+                  <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
                     <span>Carregando histórico do evento...</span>
                   </div>
                 ) : modalLogs.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <div className="py-10 text-center text-xs text-slate-600 dark:text-slate-400">
                     Nenhum registro de auditoria encontrado para este evento.
                   </div>
                 ) : (
                   modalLogs.map((entry) => (
                     <div
                       key={entry.id_log}
-                      className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10 space-y-1"
+                      className="p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300 dark:border-white/10 space-y-1"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           {LOG_ACTION_LABELS[entry.acao] || entry.acao}
                         </span>
-                        <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                        <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
                           {new Date(entry.created_at).toLocaleString('pt-BR')}
                         </span>
                       </div>
                       <p className="text-xs text-slate-800 dark:text-slate-100">{entry.detalhes}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Autor: <strong className="text-slate-700 dark:text-slate-200">{entry.autor_nome}</strong>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        Autor: <strong className="text-slate-800 dark:text-slate-200">{entry.autor_nome}</strong>
                       </p>
                     </div>
                   ))

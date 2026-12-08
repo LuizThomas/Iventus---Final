@@ -101,6 +101,33 @@ function parseSingleDateToken(token: string): Date | null {
   return null;
 }
 
+function validateStrictIntInput(
+  raw: string,
+  label: string,
+  min: number,
+  max: number,
+  unit: string
+): { value: number | null; error: string | null } {
+  const clean = raw.trim();
+  if (!clean) {
+    return { value: null, error: `${label} é obrigatório (${min}${unit} a ${max}${unit}).` };
+  }
+  if (!/^\d+$/.test(clean)) {
+    return {
+      value: null,
+      error: `Informe um número inteiro válido para ${label.toLowerCase()} (${min}${unit} a ${max}${unit}).`,
+    };
+  }
+  const num = Number.parseInt(clean, 10);
+  if (!Number.isInteger(num) || num < min || num > max) {
+    return {
+      value: null,
+      error: `${label} deve ficar entre ${min}${unit} e ${max}${unit}.`,
+    };
+  }
+  return { value: num, error: null };
+}
+
 function parseEventDates(raw: string): {
   error: string | null;
   startDate: Date | null;
@@ -285,15 +312,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [tipoEvento, setTipoEvento] = useState<TipoEvento>('Palestra');
   const [categoria, setCategoria] = useState<CategoriaEvento>('Ensino');
   const [categoryTouched, setCategoryTouched] = useState(false);
-  const [cargaHoraria, setCargaHoraria] = useState<number>(20);
-  const [limiteVagas, setLimiteVagas] = useState<number>(100);
+  const [cargaHorariaInput, setCargaHorariaInput] = useState<string>('20');
+  const [limiteVagasInput, setLimiteVagasInput] = useState<string>('100');
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [coverVariant, setCoverVariant] = useState(0);
 
   // Co-organizers, Subactivities & Certificate rules
   const [coOrganizadoresIds, setCoOrganizadoresIds] = useState<number[]>([]);
   const [emiteCertificado, setEmiteCertificado] = useState<boolean>(true);
-  const [percentualMinimo, setPercentualMinimo] = useState<number>(75);
+  const [percentualMinimoInput, setPercentualMinimoInput] = useState<string>('75');
   const [subatividades, setSubatividades] = useState<SubatividadeDraft[]>([]);
 
   const [imageError, setImageError] = useState<string | null>(null);
@@ -302,6 +329,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [localError, setLocalError] = useState<string | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
   const [horarioError, setHorarioError] = useState<string | null>(null);
+  const [cargaHorariaError, setCargaHorariaError] = useState<string | null>(null);
+  const [limiteVagasError, setLimiteVagasError] = useState<string | null>(null);
+  const [percentualMinimoError, setPercentualMinimoError] = useState<string | null>(null);
   const [descricaoError, setDescricaoError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -309,6 +339,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const localInputRef = useRef<HTMLInputElement>(null);
   const dataInputRef = useRef<HTMLInputElement>(null);
   const horarioInputRef = useRef<HTMLInputElement>(null);
+  const cargaHorariaInputRef = useRef<HTMLInputElement>(null);
+  const limiteVagasInputRef = useRef<HTMLInputElement>(null);
+  const percentualMinimoInputRef = useRef<HTMLInputElement>(null);
   const descricaoInputRef = useRef<HTMLTextAreaElement>(null);
 
   const selectableOrganizers = availableOrganizers.filter((u) => u.id_usuario !== organizadorId);
@@ -331,8 +364,12 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         setCategoria(prefillDraft.categoria);
         setCategoryTouched(true);
       }
-      if (prefillDraft.carga_horaria !== undefined) setCargaHoraria(prefillDraft.carga_horaria);
-      if (prefillDraft.limite_vagas !== undefined) setLimiteVagas(prefillDraft.limite_vagas);
+      if (prefillDraft.carga_horaria !== undefined) {
+        setCargaHorariaInput(String(prefillDraft.carga_horaria));
+      }
+      if (prefillDraft.limite_vagas !== undefined) {
+        setLimiteVagasInput(String(prefillDraft.limite_vagas));
+      }
       if (prefillDraft.banner_url !== undefined) setBannerUrl(prefillDraft.banner_url);
     }
   }, [isOpen, prefillDraft]);
@@ -345,6 +382,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setLocalError(null);
       setDataError(null);
       setHorarioError(null);
+      setCargaHorariaError(null);
+      setLimiteVagasError(null);
+      setPercentualMinimoError(null);
       setDescricaoError(null);
       setIsSubmitting(false);
     }
@@ -416,6 +456,33 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     if (descricaoError) setDescricaoError(validateDescricao(value));
   };
 
+  const handleCargaHorariaChange = (value: string) => {
+    setCargaHorariaInput(value);
+    if (cargaHorariaError) {
+      setCargaHorariaError(
+        validateStrictIntInput(value, 'A carga horária', 1, 500, 'h').error
+      );
+    }
+  };
+
+  const handleLimiteVagasChange = (value: string) => {
+    setLimiteVagasInput(value);
+    if (limiteVagasError) {
+      setLimiteVagasError(
+        validateStrictIntInput(value, 'O limite de vagas', 1, 5000, '').error
+      );
+    }
+  };
+
+  const handlePercentualMinimoChange = (value: string) => {
+    setPercentualMinimoInput(value);
+    if (percentualMinimoError) {
+      setPercentualMinimoError(
+        validateStrictIntInput(value, 'A presença mínima', 0, 100, '%').error
+      );
+    }
+  };
+
   const toggleCoOrganizer = (userId: number) => {
     setCoOrganizadoresIds((prev) =>
       prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
@@ -447,6 +514,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     setSubatividades((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const parsedWorkloadForHelper =
+    validateStrictIntInput(cargaHorariaInput, 'A carga horária', 1, 500, 'h').value ?? 20;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -456,12 +526,32 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     const parsedDate = parseEventDates(data);
     const nextDataError = parsedDate.error;
     const nextHorarioError = validateEventTime(horario, parsedDate.startDate);
+    const workloadValidation = validateStrictIntInput(
+      cargaHorariaInput,
+      'A carga horária',
+      1,
+      500,
+      'h'
+    );
+    const capacityValidation = validateStrictIntInput(
+      limiteVagasInput,
+      'O limite de vagas',
+      1,
+      5000,
+      ''
+    );
+    const minPercentValidation = emiteCertificado
+      ? validateStrictIntInput(percentualMinimoInput, 'A presença mínima', 0, 100, '%')
+      : { value: 0, error: null };
     const nextDescricaoError = validateDescricao(descricao);
 
     setNomeError(nextNomeError);
     setLocalError(nextLocalError);
     setDataError(nextDataError);
     setHorarioError(nextHorarioError);
+    setCargaHorariaError(workloadValidation.error);
+    setLimiteVagasError(capacityValidation.error);
+    setPercentualMinimoError(minPercentValidation.error);
     setDescricaoError(nextDescricaoError);
 
     if (nextNomeError) {
@@ -472,12 +562,24 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       localInputRef.current?.focus();
       return;
     }
+    if (workloadValidation.error || workloadValidation.value === null) {
+      cargaHorariaInputRef.current?.focus();
+      return;
+    }
+    if (capacityValidation.error || capacityValidation.value === null) {
+      limiteVagasInputRef.current?.focus();
+      return;
+    }
     if (nextDataError) {
       dataInputRef.current?.focus();
       return;
     }
     if (nextHorarioError) {
       horarioInputRef.current?.focus();
+      return;
+    }
+    if (emiteCertificado && (minPercentValidation.error || minPercentValidation.value === null)) {
+      percentualMinimoInputRef.current?.focus();
       return;
     }
     if (nextDescricaoError) {
@@ -503,9 +605,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         id_organizador: organizadorId,
         co_organizadores_ids: coOrganizadoresIds,
         emite_certificado: emiteCertificado,
-        percentual_minimo_presenca: emiteCertificado
-          ? Math.max(0, Math.min(100, Math.round(Number(percentualMinimo) || 0)))
-          : 0,
+        percentual_minimo_presenca: emitsMinPct(emiteCertificado, minPercentValidation.value),
         titulo: nome.trim(),
         descricao: descricao.trim() || 'Descrição oficial do evento acadêmico no IFCE.',
         banner_url: bannerUrl,
@@ -518,8 +618,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         modalidade,
         categoria,
         tipo_evento: tipoEvento,
-        carga_horaria: Math.max(1, Math.min(200, Number(cargaHoraria) || 20)),
-        limite_vagas: Math.max(5, Math.min(5000, Number(limiteVagas) || 100)),
+        carga_horaria: workloadValidation.value,
+        limite_vagas: capacityValidation.value,
         data_formatada: data.trim() || '20 a 22 de Outubro de 2026',
         horario_formatado: horario.trim() || '08:00h - 18:00h',
         subatividades: validSubatividades.length > 0 ? validSubatividades : undefined,
@@ -533,12 +633,12 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setTipoEvento('Palestra');
       setCategoria('Ensino');
       setCategoryTouched(false);
-      setCargaHoraria(20);
-      setLimiteVagas(100);
+      setCargaHorariaInput('20');
+      setLimiteVagasInput('100');
       setBannerUrl(null);
       setCoOrganizadoresIds([]);
       setEmiteCertificado(true);
-      setPercentualMinimo(75);
+      setPercentualMinimoInput('75');
       setSubatividades([]);
       setImageError(null);
       setFormError(null);
@@ -546,6 +646,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setLocalError(null);
       setDataError(null);
       setHorarioError(null);
+      setCargaHorariaError(null);
+      setLimiteVagasError(null);
+      setPercentualMinimoError(null);
       setDescricaoError(null);
       onClose();
     } catch (err: any) {
@@ -600,9 +703,12 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const emitsMinPct = (enabled: boolean, val: number | null) =>
+    enabled && val !== null ? val : 0;
+
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 lg:p-6 overflow-y-auto"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose();
@@ -612,11 +718,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-event-modal-title"
-        className="relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto"
+        className="relative w-full max-w-6xl min-[1536px]:max-w-[1380px] max-h-[93dvh] overflow-y-auto overflow-x-hidden bg-white dark:bg-slate-900 backdrop-blur-2xl border border-slate-300 dark:border-white/15 iv-zenith-card rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 iv-modal-in my-auto"
       >
-        <div className="flex items-center justify-between px-4 sm:px-8 py-4 sm:py-5 border-b border-slate-100/80 dark:border-white/10 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-t-2xl sm:rounded-t-3xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 sm:px-8 py-4 sm:py-5 border-b border-slate-200 dark:border-white/10 bg-emerald-50/95 dark:bg-emerald-950/90 backdrop-blur-md rounded-t-2xl sm:rounded-t-3xl">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/70 border border-emerald-300/70 dark:border-emerald-700/50 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <CalendarPlus className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -626,7 +732,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               >
                 Criar Novo Evento
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-slate-700 dark:text-slate-300 truncate">
                 Configure cronograma, co-organizadores e critérios de certificação
               </p>
             </div>
@@ -635,15 +741,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="w-10 h-10 rounded-xl bg-white/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-all duration-300 hover:scale-105 cursor-pointer shrink-0 disabled:opacity-50"
+            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/15 flex items-center justify-center text-slate-700 dark:text-slate-200 transition-all duration-300 hover:scale-105 cursor-pointer shrink-0 disabled:opacity-50"
             aria-label="Fechar modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-8 flex flex-col md:flex-row gap-6 md:gap-8">
-          <div className="w-full md:w-64 shrink-0 space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-6 lg:p-8 flex flex-col lg:flex-row gap-6 lg:gap-8">
+          <div className="w-full lg:w-80 xl:w-[340px] min-[1536px]:w-[360px] shrink-0 space-y-5">
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -677,12 +783,12 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 px-4 text-center">
-                    <Plus className="w-9 h-9 stroke-[1.5] mb-2 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <div className="flex flex-col items-center justify-center text-slate-600 dark:text-slate-300 px-4 text-center">
+                    <Plus className="w-9 h-9 stroke-[1.5] mb-2 text-emerald-700 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                       Enviar banner
                     </span>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                       PNG, JPG, WEBP ou GIF (máx. 1,4 MB)
                     </span>
                   </div>
@@ -704,7 +810,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                     titulo: nome.trim() || 'Evento Acadêmico IFCE',
                     tipoEvento,
                     categoria,
-                    cargaHoraria,
+                    cargaHoraria: parsedWorkloadForHelper,
                     modalidade,
                     variant: nextVariant,
                   });
@@ -713,14 +819,14 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                     setBannerUrl(generated);
                   }
                 }}
-                className="mt-2.5 w-full py-2 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                className="mt-2.5 w-full py-2 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>{bannerUrl ? 'Gerar Outro Estilo de Capa' : 'Gerar Capa Temática'}</span>
               </button>
 
               {imageError && (
-                <div className="mt-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-[11px] font-semibold text-red-700 dark:text-red-300 flex items-start gap-2 leading-snug">
+                <div className="mt-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 text-[11px] font-semibold text-red-700 dark:text-red-300 flex items-start gap-2 leading-snug">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span>{imageError}</span>
                 </div>
@@ -728,17 +834,17 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
                 Publicação Inicial
               </label>
-              <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
+              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
                 <button
                   type="button"
                   onClick={() => setStatus('PUBLICADO')}
                   className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[42px] border ${
                     status === 'PUBLICADO'
                       ? 'bg-[#16a34a] text-white border-[#15803d] shadow-xs'
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -749,8 +855,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   onClick={() => setStatus('RASCUNHO')}
                   className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all cursor-pointer min-h-[42px] border ${
                     status === 'RASCUNHO'
-                      ? 'bg-slate-800 dark:bg-slate-700 text-white border-slate-900 dark:border-slate-600 shadow-xs'
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      ? 'bg-slate-900 dark:bg-slate-700 text-white border-slate-950 dark:border-slate-600 shadow-xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                   }`}
                 >
                   Salvar como Rascunho
@@ -759,9 +865,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </div>
 
             {/* Certification Rules Card */}
-            <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
-                <Award className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <div className="p-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300 dark:border-white/10 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100">
+                <Award className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 <span>Regras de Certificação</span>
               </div>
 
@@ -770,9 +876,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   type="checkbox"
                   checked={emiteCertificado}
                   onChange={(e) => setEmiteCertificado(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-300 dark:border-slate-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                  className="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-400 dark:border-slate-600 focus:ring-emerald-500 cursor-pointer shrink-0"
                 />
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-200 leading-snug">
+                <span className="text-xs font-medium text-slate-800 dark:text-slate-200 leading-snug">
                   Emitirá certificado digital aos participantes
                 </span>
               </label>
@@ -781,68 +887,94 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 <div>
                   <label
                     htmlFor="create-event-min-pct"
-                    className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1"
+                    className="block text-[11px] font-semibold text-slate-800 dark:text-slate-200 mb-1"
                   >
                     Presença mínima exigida (%)
                   </label>
                   <input
+                    ref={percentualMinimoInputRef}
                     id="create-event-min-pct"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={percentualMinimo}
-                    onChange={(e) =>
-                      setPercentualMinimo(Math.max(0, Math.min(100, Number(e.target.value) || 0)))
+                    type="text"
+                    inputMode="numeric"
+                    value={percentualMinimoInput}
+                    onChange={(e) => handlePercentualMinimoChange(e.target.value)}
+                    onBlur={() =>
+                      setPercentualMinimoError(
+                        validateStrictIntInput(
+                          percentualMinimoInput,
+                          'A presença mínima',
+                          0,
+                          100,
+                          '%'
+                        ).error
+                      )
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-500"
+                    placeholder="Ex: 75"
+                    aria-invalid={Boolean(percentualMinimoError)}
+                    aria-describedby={
+                      percentualMinimoError ? 'create-event-min-pct-error' : undefined
+                    }
+                    className={`w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[42px] ${
+                      percentualMinimoError
+                        ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                        : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
+                    }`}
                   />
+                  {percentualMinimoError && (
+                    <p
+                      id="create-event-min-pct-error"
+                      role="alert"
+                      className="mt-1 text-[11px] font-semibold text-red-700 dark:text-red-400"
+                    >
+                      {percentualMinimoError}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
           </div>
 
           <div className="flex-1 space-y-4 min-w-0">
-            <div>
-              <label
-                htmlFor="create-event-nome"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Nome do Evento
-              </label>
-              <input
-                ref={nomeInputRef}
-                id="create-event-nome"
-                type="text"
-                value={nome}
-                onChange={(e) => handleNomeChange(e.target.value)}
-                onBlur={() => setNomeError(validateNome(nome))}
-                placeholder="Ex: Semana da Computação 2026"
-                aria-invalid={Boolean(nomeError)}
-                aria-describedby={nomeError ? 'create-event-nome-error' : undefined}
-                className={`w-full px-4 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px] ${
-                  nomeError
-                    ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                    : 'border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
-                }`}
-                required
-              />
-              {nomeError && (
-                <p
-                  id="create-event-nome-error"
-                  role="alert"
-                  className="mt-1.5 text-xs font-semibold text-red-600 dark:text-red-400"
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              <div className="md:col-span-7">
+                <label
+                  htmlFor="create-event-nome"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
                 >
-                  {nomeError}
-                </p>
-              )}
-            </div>
+                  Nome do Evento
+                </label>
+                <input
+                  ref={nomeInputRef}
+                  id="create-event-nome"
+                  type="text"
+                  value={nome}
+                  onChange={(e) => handleNomeChange(e.target.value)}
+                  onBlur={() => setNomeError(validateNome(nome))}
+                  placeholder="Ex: Semana da Computação 2026"
+                  aria-invalid={Boolean(nomeError)}
+                  aria-describedby={nomeError ? 'create-event-nome-error' : undefined}
+                  className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all min-h-[44px] ${
+                    nomeError
+                      ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                      : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
+                  }`}
+                  required
+                />
+                {nomeError && (
+                  <p
+                    id="create-event-nome-error"
+                    role="alert"
+                    className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400"
+                  >
+                    {nomeError}
+                  </p>
+                )}
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="sm:col-span-2">
+              <div className="md:col-span-5">
                 <label
                   htmlFor="create-event-local"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
                 >
                   Local
                 </label>
@@ -856,10 +988,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   placeholder="Ex: Auditório Central - IFCE Campus Cedro"
                   aria-invalid={Boolean(localError)}
                   aria-describedby={localError ? 'create-event-local-error' : undefined}
-                  className={`w-full px-4 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px] ${
+                  className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all min-h-[44px] ${
                     localError
                       ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                      : 'border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
+                      : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
                   }`}
                   required
                 />
@@ -867,31 +999,146 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   <p
                     id="create-event-local-error"
                     role="alert"
-                    className="mt-1.5 text-xs font-semibold text-red-600 dark:text-red-400"
+                    className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400"
                   >
                     {localError}
                   </p>
                 )}
               </div>
+            </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                   Modalidade
                 </label>
                 <select
                   value={modalidade}
                   onChange={(e) => setModalidade(e.target.value as 'Presencial' | 'Online')}
-                  className="w-full px-3.5 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
                 >
                   <option value="Presencial">Presencial</option>
                   <option value="Online">Online</option>
                 </select>
               </div>
+
+              <div>
+                <label
+                  htmlFor="create-event-categoria"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  Categoria Acadêmica
+                </label>
+                <select
+                  id="create-event-categoria"
+                  value={categoria}
+                  onChange={(e) => {
+                    setCategoryTouched(true);
+                    setCategoria(e.target.value as CategoriaEvento);
+                  }}
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
+                >
+                  <option value="Ensino">Ensino</option>
+                  <option value="Pesquisa">Pesquisa</option>
+                  <option value="Extensão">Extensão</option>
+                  <option value="Workshop">Workshop</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="create-event-carga"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  Carga Horária (h)
+                </label>
+                <input
+                  ref={cargaHorariaInputRef}
+                  id="create-event-carga"
+                  type="text"
+                  inputMode="numeric"
+                  value={cargaHorariaInput}
+                  onChange={(e) => handleCargaHorariaChange(e.target.value)}
+                  onBlur={() =>
+                    setCargaHorariaError(
+                      validateStrictIntInput(
+                        cargaHorariaInput,
+                        'A carga horária',
+                        1,
+                        500,
+                        'h'
+                      ).error
+                    )
+                  }
+                  placeholder="Ex: 20"
+                  aria-invalid={Boolean(cargaHorariaError)}
+                  aria-describedby={cargaHorariaError ? 'create-event-carga-error' : undefined}
+                  className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all min-h-[44px] ${
+                    cargaHorariaError
+                      ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                      : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
+                  }`}
+                />
+                {cargaHorariaError && (
+                  <p
+                    id="create-event-carga-error"
+                    role="alert"
+                    className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400"
+                  >
+                    {cargaHorariaError}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="create-event-vagas"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
+                >
+                  Limite de Vagas
+                </label>
+                <input
+                  ref={limiteVagasInputRef}
+                  id="create-event-vagas"
+                  type="text"
+                  inputMode="numeric"
+                  value={limiteVagasInput}
+                  onChange={(e) => handleLimiteVagasChange(e.target.value)}
+                  onBlur={() =>
+                    setLimiteVagasError(
+                      validateStrictIntInput(
+                        limiteVagasInput,
+                        'O limite de vagas',
+                        1,
+                        5000,
+                        ''
+                      ).error
+                    )
+                  }
+                  placeholder="Ex: 100"
+                  aria-invalid={Boolean(limiteVagasError)}
+                  aria-describedby={limiteVagasError ? 'create-event-vagas-error' : undefined}
+                  className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all min-h-[44px] ${
+                    limiteVagasError
+                      ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+                      : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
+                  }`}
+                />
+                {limiteVagasError && (
+                  <p
+                    id="create-event-vagas-error"
+                    role="alert"
+                    className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400"
+                  >
+                    {limiteVagasError}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
                   Tipo do Evento (Personalização Visual)
                 </label>
                 <span
@@ -901,7 +1148,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   <span>{tipoEvento}</span>
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
                 {EVENT_TYPES.map((tipoOpt) => {
                   const cfg = EVENT_THEMES[tipoOpt];
                   const Icon = cfg.icon;
@@ -919,7 +1166,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                       className={`px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 min-h-[42px] ${
                         active
                           ? `${cfg.badgeClass} shadow-xs ring-1 ring-current/30 font-bold`
-                          : 'bg-white/80 dark:bg-slate-800/70 border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          : 'bg-white dark:bg-slate-800/70 border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
                       <span
@@ -934,72 +1181,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div>
-                <label
-                  htmlFor="create-event-categoria"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
-                >
-                  Categoria Acadêmica
-                </label>
-                <select
-                  id="create-event-categoria"
-                  value={categoria}
-                  onChange={(e) => {
-                    setCategoryTouched(true);
-                    setCategoria(e.target.value as CategoriaEvento);
-                  }}
-                  className="w-full px-3.5 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
-                >
-                  <option value="Ensino">Ensino</option>
-                  <option value="Pesquisa">Pesquisa</option>
-                  <option value="Extensão">Extensão</option>
-                  <option value="Workshop">Workshop</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="create-event-carga"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
-                >
-                  Carga Horária (h)
-                </label>
-                <input
-                  id="create-event-carga"
-                  type="number"
-                  min={1}
-                  max={200}
-                  value={cargaHoraria}
-                  onChange={(e) => setCargaHoraria(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
-                  className="w-full px-4 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="create-event-vagas"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
-                >
-                  Limite de Vagas
-                </label>
-                <input
-                  id="create-event-vagas"
-                  type="number"
-                  min={5}
-                  max={5000}
-                  value={limiteVagas}
-                  onChange={(e) => setLimiteVagas(Math.max(5, Math.min(5000, Number(e.target.value) || 5)))}
-                  className="w-full px-4 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
-                />
-              </div>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label
                   htmlFor="create-event-data"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
                 >
                   Data
                 </label>
@@ -1013,10 +1199,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   placeholder="Ex: 20 a 22 de Outubro de 2026"
                   aria-invalid={Boolean(dataError)}
                   aria-describedby={dataError ? 'create-event-data-error' : undefined}
-                  className={`w-full px-4 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px] ${
+                  className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all min-h-[44px] ${
                     dataError
                       ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                      : 'border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
+                      : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
                   }`}
                   required
                 />
@@ -1024,7 +1210,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   <p
                     id="create-event-data-error"
                     role="alert"
-                    className="mt-1.5 text-xs font-semibold text-red-600 dark:text-red-400"
+                    className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400"
                   >
                     {dataError}
                   </p>
@@ -1034,7 +1220,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <div>
                 <label
                   htmlFor="create-event-horario"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5"
                 >
                   Horário
                 </label>
@@ -1048,10 +1234,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   placeholder="Ex: 08:00h - 18:00h"
                   aria-invalid={Boolean(horarioError)}
                   aria-describedby={horarioError ? 'create-event-horario-error' : undefined}
-                  className={`w-full px-4 py-2.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px] ${
+                  className={`w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all min-h-[44px] ${
                     horarioError
                       ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                      : 'border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
+                      : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
                   }`}
                   required
                 />
@@ -1059,7 +1245,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   <p
                     id="create-event-horario-error"
                     role="alert"
-                    className="mt-1.5 text-xs font-semibold text-red-600 dark:text-red-400"
+                    className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400"
                   >
                     {horarioError}
                   </p>
@@ -1069,17 +1255,17 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
             {/* Co-Organizers Multi-Select */}
             {selectableOrganizers.length > 0 && (
-              <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                    <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <div className="p-3.5 rounded-2xl bg-slate-100/75 dark:bg-slate-800/50 border border-slate-300 dark:border-white/10 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <Users className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>Organizadores Compartilhados (Opcional)</span>
                   </span>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-300">
                     {coOrganizadoresIds.length} selecionado(s)
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 max-h-40 overflow-y-auto pr-1">
                   {selectableOrganizers.map((staff) => {
                     const checked = coOrganizadoresIds.includes(staff.id_usuario);
                     return (
@@ -1087,18 +1273,18 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                         key={staff.id_usuario}
                         className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
                           checked
-                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-100 font-semibold'
-                            : 'bg-white dark:bg-slate-900/70 border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-900 dark:text-emerald-100 font-semibold'
+                            : 'bg-white dark:bg-slate-900/70 border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleCoOrganizer(staff.id_usuario)}
-                          className="w-3.5 h-3.5 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 cursor-pointer shrink-0"
+                          className="w-3.5 h-3.5 rounded text-emerald-600 border-slate-400 focus:ring-emerald-500 cursor-pointer shrink-0"
                         />
                         <span className="truncate flex-1">{staff.nome}</span>
-                        <span className="text-[10px] text-slate-400 shrink-0">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
                           {staff.perfil === 'ADMINISTRADOR' ? 'Admin' : 'Docente'}
                         </span>
                       </label>
@@ -1109,16 +1295,16 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             )}
 
             {/* Official Schedule / Subactivities Builder */}
-            <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2.5">
+            <div className="p-3.5 rounded-2xl bg-slate-100/75 dark:bg-slate-800/50 border border-slate-300 dark:border-white/10 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                  <CalendarClock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <CalendarClock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   <span>Cronograma Oficial & Subatividades (Listas de Presença)</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddSubatividade}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Adicionar Subatividade</span>
@@ -1126,7 +1312,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               </div>
 
               {subatividades.length === 0 ? (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
                   Se desejar dividir o evento em múltiplas palestras, oficinas ou dias com listas de
                   frequência independentes, adicione as subatividades aqui. Caso contrário, será
                   criada uma sessão principal única automaticamente.
@@ -1136,51 +1322,64 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   {subatividades.map((sub, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 space-y-2"
+                      className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-300 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-2.5 items-center"
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="sm:col-span-2 md:col-span-5 min-w-0">
+                        <span className="block md:hidden text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Subatividade #{idx + 1}
+                        </span>
                         <input
                           type="text"
                           value={sub.titulo}
                           onChange={(e) => handleUpdateSubatividade(idx, { titulo: e.target.value })}
-                          placeholder={`Nome da subatividade #${idx + 1} (ex: Abertura / Oficina Python)`}
-                          className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-500"
+                          placeholder={`Nome da subatividade #${idx + 1} (ex: Abertura / Oficina)`}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-600 min-h-[38px]"
                         />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSubatividade(idx)}
-                          className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 cursor-pointer shrink-0"
-                          aria-label={`Remover subatividade ${idx + 1}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                      <div className="md:col-span-2 min-w-0">
+                        <span className="block md:hidden text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Dia
+                        </span>
                         <input
                           type="text"
                           value={sub.dia}
                           onChange={(e) => handleUpdateSubatividade(idx, { dia: e.target.value })}
                           placeholder="Dia (ex: 20/10/2026)"
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600 min-h-[38px]"
                         />
+                      </div>
+                      <div className="md:col-span-2 min-w-0">
+                        <span className="block md:hidden text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Horário
+                        </span>
                         <input
                           type="text"
                           value={sub.horario}
                           onChange={(e) => handleUpdateSubatividade(idx, { horario: e.target.value })}
                           placeholder="Horário (ex: 14:00 - 16:00)"
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600 min-h-[38px]"
                         />
-                        <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer px-1">
+                      </div>
+                      <div className="sm:col-span-2 md:col-span-3 flex items-center justify-between gap-2 px-1">
+                        <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer min-w-0">
                           <input
                             type="checkbox"
                             checked={sub.conta_percentual}
                             onChange={(e) =>
                               handleUpdateSubatividade(idx, { conta_percentual: e.target.checked })
                             }
-                            className="w-3.5 h-3.5 rounded text-emerald-600 border-slate-300 cursor-pointer"
+                            className="w-4 h-4 rounded text-emerald-600 border-slate-400 cursor-pointer shrink-0"
                           />
-                          <span>Conta % p/ certificado</span>
+                          <span className="truncate">Conta % p/ cert.</span>
                         </label>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubatividade(idx)}
+                          className="p-2 rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 cursor-pointer shrink-0"
+                          aria-label={`Remover subatividade ${idx + 1}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -1192,11 +1391,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label
                   htmlFor="create-event-descricao"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-200"
                 >
                   Descrição e Programação
                 </label>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -1204,13 +1403,13 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                         titulo: nome.trim() || 'Evento Acadêmico IFCE',
                         tipoEvento,
                         categoria,
-                        cargaHoraria,
+                        cargaHoraria: parsedWorkloadForHelper,
                         modalidade,
                         local: local.trim() || undefined,
                       });
                       handleDescricaoChange(nextDesc);
                     }}
-                    className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/60 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Wand2 className="w-3 h-3" />
                     <span>Gerar Descrição</span>
@@ -1221,7 +1420,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                       const schedule = buildEventScheduleText({
                         titulo: nome.trim() || 'Evento IFCE',
                         tipoEvento,
-                        cargaHoraria,
+                        cargaHoraria: parsedWorkloadForHelper,
                         horario: horario.trim() || undefined,
                       });
                       const combined = descricao.trim()
@@ -1229,7 +1428,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                         : schedule;
                       handleDescricaoChange(combined);
                     }}
-                    className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-800/60 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
                     <span>+ Cronograma</span>
@@ -1246,10 +1445,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 placeholder="Detalhes da programação, submissão de trabalhos, palestrantes e carga horária para certificados..."
                 aria-invalid={Boolean(descricaoError)}
                 aria-describedby={descricaoError ? 'create-event-descricao-error' : undefined}
-                className={`w-full p-3.5 bg-white/90 dark:bg-slate-800/80 rounded-xl border text-sm text-slate-800 dark:text-slate-100 outline-none resize-none transition-all ${
+                className={`w-full p-3.5 bg-white dark:bg-slate-800/80 rounded-xl border text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none resize-y min-h-[112px] transition-all ${
                   descricaoError
                     ? 'border-red-500 dark:border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                    : 'border-slate-200/90 dark:border-white/10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
+                    : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
                 }`}
                 required
               />
@@ -1257,7 +1456,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 <p
                   id="create-event-descricao-error"
                   role="alert"
-                  className="mt-1.5 text-xs font-semibold text-red-600 dark:text-red-400"
+                  className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-400"
                 >
                   {descricaoError}
                 </p>
@@ -1265,7 +1464,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </div>
 
             {formError && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{formError}</span>
               </div>
@@ -1276,7 +1475,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={onClose}
-                className="w-full sm:w-auto px-5 py-2.5 bg-slate-100/90 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 text-slate-700 dark:text-slate-200 font-semibold text-sm rounded-xl transition-all duration-300 ease-out cursor-pointer min-h-[44px] disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/15 text-slate-800 dark:text-slate-200 font-semibold text-sm rounded-xl transition-all duration-300 ease-out cursor-pointer min-h-[44px] disabled:opacity-50"
               >
                 Cancelar
               </button>

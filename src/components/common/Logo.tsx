@@ -68,7 +68,7 @@ export const Logo: React.FC<LogoProps> = ({
           {showSubtitle && (
             <span
               className={`text-xs font-medium mt-1 ${
-                isLightTone ? 'text-blue-200/75' : 'text-slate-500 dark:text-slate-400'
+                isLightTone ? 'text-blue-200/80' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
               Plataforma de eventos científicos do IFCE

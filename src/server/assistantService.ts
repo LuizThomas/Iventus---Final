@@ -225,20 +225,14 @@ export async function askLdsAssistant(
     workspace.feedbacks || []
   );
 
-  const passportAxesSummary = gamification.passport.stamps
-    .map((s) => `${s.label}: ${s.stamped ? 'Carimbado' : 'Pendente'}`)
-    .join(' | ');
-
-  const stampedAxes = gamification.passport.stamps
-    .filter((s) => s.stamped)
-    .map((s) => s.label);
-  const pendingAxes = gamification.passport.stamps
-    .filter((s) => !s.stamped)
-    .map((s) => s.label);
-
-  const unlockedBadges = gamification.badges
-    .filter((b) => b.unlocked)
-    .map((b) => b.title);
+  const unlockedRanksTotal = gamification.badgeFamilies.reduce(
+    (acc, f) => acc + f.unlockedRank,
+    0
+  );
+  const totalPossibleRanks = gamification.badgeFamilies.length * 8;
+  const unlockedFamilies = gamification.badgeFamilies
+    .filter((f) => f.unlockedRank > 0)
+    .map((f) => `${f.title} (Rank ${f.unlockedRank})`);
 
   const isStaff = user.perfil === 'PROFESSOR' || user.perfil === 'ADMINISTRADOR';
 
@@ -252,21 +246,20 @@ Responda sempre em Português do Brasil de forma clara, inspiradora, cordial e o
 - ID usuário: ${user.id_usuario}
 - Tela atual: ${input.currentTab || 'dashboard'}
 
-### Patente, XP e Passaporte Acadêmico (6 Eixos) do Usuário:
+### Patente, XP e Galeria de Selos do Usuário:
 - Divisão atual: ${gamification.division.name} (Nível ${gamification.level} · ${gamification.xpTotal} XP)
 - Regras de XP: +150 XP por certificado emitido, +50 XP por presença confirmada, +25 XP por avaliação pós-evento (feedback), e +150 XP para professores por evento proposto concluído com certificados emitidos.
 - Próxima divisão: ${gamification.nextDivision ? `${gamification.nextDivision.name} (faltam ${gamification.xpToNextDivision} XP)` : 'Patente máxima alcançada (Mestre LDS)'}
 - Carga horária acumulada: ${gamification.horasComplementares}h (Streak: ${gamification.streak}x)
-- Passaporte Acadêmico (6 Eixos): ${gamification.passport.completedCount}/${gamification.passport.totalCount} carimbos conquistados (${passportAxesSummary}). ${stampedAxes.length > 0 ? `Concluídos: ${stampedAxes.join(', ')}.` : ''} ${pendingAxes.length > 0 ? `Pendentes: ${pendingAxes.join(', ')}.` : 'Passaporte 100% completo — Certificado Integral PDF desbloqueado!'}
-- Selos acadêmicos desbloqueados (${unlockedBadges.length}/${gamification.badges.length}): ${unlockedBadges.join(', ') || 'Nenhum ainda'}.
+- Galeria de Selos: ${unlockedRanksTotal}/${totalPossibleRanks} ranks conquistados (${unlockedFamilies.join(', ') || 'Nenhum ainda'}).
 
 ### Arquitetura de Rotas/Abas e Regras de Permissão do IFCE Iventus:
-1. "dashboard" (Painel): Visão geral de KPIs, Carta do Participante, Passaporte Acadêmico (6 eixos), Galeria de Selos e Check-in & Feedback (+25 XP).
+1. "dashboard" (Painel): Visão geral de KPIs, Carta do Participante, Galeria de Selos e Check-in & Feedback (+25 XP).
 2. "eventos" (Eventos): Catálogo de eventos publicados com cards temáticos por tipo (Palestra, Oficina / Workshop, Gincana / Competição, Minicurso, Simpósio / Mesa Redonda, Feira / Exposição), filtros e botão "Inscrever-se". Para PROFESSOR e ADMINISTRADOR há também "meus_eventos".
 3. "minhas_inscricoes" (Inscrições): Acompanhamento de vagas, frequência e avaliação rápida pós-evento (+25 XP).
 4. "certificados" (Certificados): Pré-visualização e download do PDF oficial com código de validação.
 5. "validar_certificado" (Validar Certificado): Consulta de autenticidade pelo código único (ex: IFCE-...).
-6. "configuracoes" (Configurações): Editar perfil, foto, senha, alternar tema claro/escuro e visualizar Carta do Participante e Passaporte.
+6. "configuracoes" (Configurações): Editar perfil, foto, senha e alternar tema claro/escuro.
 7. "meus_eventos" (Eventos — modo gestão para PROFESSOR e ADMINISTRADOR): Gerenciar eventos próprios, co-organizados ou institucionais.
 8. "inscritos_frequencia" (Frequência e Presença — PROFESSOR e ADMINISTRADOR): Registrar presenças por sessão/subatividade (P, F, J), ver logs e emitir certificados em PDF conforme percentual mínimo.
 9. "feedbacks_eventos" (Feedbacks e Avaliações — PROFESSOR e ADMINISTRADOR): Visualizar notas e comentários dos participantes nos eventos.
@@ -290,7 +283,7 @@ ${JSON.stringify(userCertificates)}
 
 ### Regras de Ação (actionType):
 Escolha a ação mais útil para executar na interface:
-- "LIST_OPEN_EVENTS": Quando o usuário perguntar em quais eventos pode se inscrever, eventos abertos ou pedir recomendações para completar o Passaporte Acadêmico.
+- "LIST_OPEN_EVENTS": Quando o usuário perguntar em quais eventos pode se inscrever, eventos abertos ou pedir recomendações para evoluir horas e selos.
 - "INSCRIBE_EVENT": Quando pedir explicitamente para se inscrever em um evento específico (informe "eventId" exato e "eventTitle"). Só use se status="PUBLICADO" e usuario_ja_inscrito=false.
 - "OPEN_EVENT_DETAILS": Quando pedir para ver detalhes/programação de um evento específico (informe "eventId" e "eventTitle").
 - "NAVIGATE": Quando pedir para abrir/ir para uma tela/aba específica (informe "targetTab" válido e permitido para ${user.perfil}).

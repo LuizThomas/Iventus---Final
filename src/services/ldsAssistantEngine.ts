@@ -11,7 +11,6 @@ import { ActiveTab } from '../components/layout/Sidebar';
 import {
   calculateUserGamification,
   inferEventCategory,
-  inferPassportAxis,
   normalizeCategoryValue,
 } from '../utils/gamification';
 import { getEventBannerSrc } from '../utils/eventImages';
@@ -688,9 +687,9 @@ export function resolveLocalLdsAssistant(
     if (!isStaff) {
       return {
         reply:
-          'A criação de capas e eventos é reservada para **Professores aprovados** e **Administradores**. Como Participante, posso recomendar eventos ideais para completar os 6 eixos do seu Passaporte Acadêmico!',
+          'A criação de capas e eventos é reservada para **Professores aprovados** e **Administradores**. Como Participante, posso recomendar eventos ideais para acumular horas complementares e evoluir seus selos!',
         action: { type: 'NONE' },
-        quickOptions: ['Recomendar próximos eventos', 'Status do meu passaporte'],
+        quickOptions: ['Recomendar próximos eventos', 'Minhas horas e selos'],
       };
     }
 
@@ -804,13 +803,12 @@ export function resolveLocalLdsAssistant(
     };
   }
 
-  // S5. Personalized Passport & Event Recommender
+  // S5. Personalized Hours, Badges & Event Recommender
   if (
     q.includes('recomende') ||
     q.includes('recomendacao') ||
     q.includes('qual evento devo') ||
     q.includes('acelerar jornada') ||
-    q.includes('completar passaporte') ||
     q.includes('proximos eventos')
   ) {
     const g = calculateUserGamification(
@@ -821,47 +819,45 @@ export function resolveLocalLdsAssistant(
       ctx.feedbacks || []
     );
 
-    const pendingStamps = g.passport.stamps.filter((s) => !s.stamped);
-    const pendingAxisIds = new Set(pendingStamps.map((s) => s.axis));
-    const pendingCatIds = new Set(pendingStamps.map((s) => s.categoria));
-    const lockedBadgesCount = g.badges.filter((b) => !b.unlocked).length;
+    const pendingCats = g.categoryHours.filter((c) => c.missingHours > 0);
+    const pendingCatIds = new Set(pendingCats.map((c) => c.categoria));
+    const unlockedRanksTotal = g.badgeFamilies.reduce((acc, f) => acc + f.unlockedRank, 0);
+    const totalPossibleRanks = g.badgeFamilies.length * 8;
 
     const prioritizedEvents = [...openEvents].sort((a, b) => {
-      const axisA = inferPassportAxis(a);
-      const axisB = inferPassportAxis(b);
       const catA = inferEventCategory(a);
       const catB = inferEventCategory(b);
-      const scoreA = (pendingAxisIds.has(axisA) ? 5 : 0) + (pendingCatIds.has(catA) ? 2 : 0);
-      const scoreB = (pendingAxisIds.has(axisB) ? 5 : 0) + (pendingCatIds.has(catB) ? 2 : 0);
+      const scoreA = (pendingCatIds.has(catA) ? 5 : 0) + (a.carga_horaria || 4);
+      const scoreB = (pendingCatIds.has(catB) ? 5 : 0) + (b.carga_horaria || 4);
       return scoreB - scoreA;
     });
 
-    const stampSummary =
-      pendingStamps.length > 0
-        ? `Eixos pendentes no Passaporte (${g.passport.completedCount}/6): ${pendingStamps.map((s) => s.label).join(', ')}.`
-        : 'Seu Passaporte Acadêmico de 6 eixos já está 100% carimbado!';
+    const catSummary =
+      pendingCats.length > 0
+        ? `Áreas com horas disponíveis para avançar: ${pendingCats
+            .map((c) => `${c.label} (${c.completedHours}/${c.targetHours}h)`)
+            .join(', ')}.`
+        : 'Todas as metas principais de carga horária já estão completas!';
 
     return {
-      reply: `Analisei seu progresso atual (${g.xpTotal.toLocaleString('pt-BR')} XP · ${g.horasComplementares}h acumuladas · ${lockedBadgesCount} selo(s) a desbloquear):\n• ${stampSummary}\nSeparei os eventos abertos com maior impacto no seu Passaporte:`,
+      reply: `Analisei seu progresso atual (${g.xpTotal.toLocaleString('pt-BR')} XP · ${g.horasComplementares}h acumuladas · ${unlockedRanksTotal}/${totalPossibleRanks} ranks de selos):\n• ${catSummary}\nSeparei os eventos abertos com maior impacto no seu perfil:`,
       action:
         prioritizedEvents.length > 0
           ? { type: 'LIST_OPEN_EVENTS' }
           : { type: 'NAVIGATE', targetTab: 'eventos' },
       suggestedEvents: prioritizedEvents.slice(0, 4),
-      quickOptions: ['Status do meu passaporte', 'Quais eventos posso me inscrever?'],
+      quickOptions: ['Minhas horas e selos', 'Quais eventos posso me inscrever?'],
     };
   }
 
-  // 0A. Horas acumuladas & eixos do Passaporte
+  // 0A. Horas acumuladas por categoria
   if (
     q.includes('horas') ||
     q.includes('faltam') ||
     q.includes('ensino') ||
     q.includes('pesquisa') ||
     q.includes('extensao') ||
-    q.includes('workshop') ||
-    q.includes('inovacao') ||
-    q.includes('simposio')
+    q.includes('workshop')
   ) {
     const g = calculateUserGamification(
       ctx.currentUser,
@@ -871,16 +867,17 @@ export function resolveLocalLdsAssistant(
       ctx.feedbacks || []
     );
 
-    const lines = g.passport.stamps.map((s) => {
-      const status = s.stamped ? `Carimbado ✓ (${s.horas}h)` : 'Pendente';
-      return `• ${s.title}: ${status}`;
-    });
+    const lines = g.categoryHours.map(
+      (c) => `• ${c.label}: ${c.completedHours}h / ${c.targetHours}h (${c.percent}%)`
+    );
 
-    const pendingAxes = new Set(g.passport.stamps.filter((s) => !s.stamped).map((s) => s.axis));
-    const recommended = openEvents.filter((ev) => pendingAxes.has(inferPassportAxis(ev)));
+    const pendingCats = new Set(
+      g.categoryHours.filter((c) => c.missingHours > 0).map((c) => c.categoria)
+    );
+    const recommended = openEvents.filter((ev) => pendingCats.has(inferEventCategory(ev)));
 
     return {
-      reply: `Você acumulou **${g.horasComplementares}h** na plataforma e completou **${g.passport.completedCount}/6** eixos do Passaporte Acadêmico:\n${lines.join('\n')}`,
+      reply: `Você acumulou **${g.horasComplementares}h** complementares na plataforma (${g.division.name} · Nível ${g.level}):\n${lines.join('\n')}`,
       action:
         recommended.length > 0
           ? { type: 'LIST_OPEN_EVENTS' }
@@ -889,14 +886,8 @@ export function resolveLocalLdsAssistant(
     };
   }
 
-  // 0B. Passaporte Acadêmico & Selos (Badges)
-  if (
-    q.includes('passaporte') ||
-    q.includes('carimbo') ||
-    q.includes('selo') ||
-    q.includes('badge') ||
-    q.includes('jornada')
-  ) {
+  // 0B. Selos (Badges) & Progresso
+  if (q.includes('selo') || q.includes('badge') || q.includes('jornada')) {
     const g = calculateUserGamification(
       ctx.currentUser,
       ctx.certificados,
@@ -905,16 +896,14 @@ export function resolveLocalLdsAssistant(
       ctx.feedbacks || []
     );
 
-    const stamped = g.passport.stamps.filter((s) => s.stamped).map((s) => s.label);
-    const pending = g.passport.stamps.filter((s) => !s.stamped).map((s) => s.label);
-    const unlockedBadges = g.badges.filter((b) => b.unlocked).length;
-
-    const passportStatus = g.passport.isJourneyComplete
-      ? 'Parabéns! Todos os 6 eixos estão carimbados e seu Certificado de Participação Integral (PDF) já pode ser emitido na aba Passaporte Acadêmico!'
-      : `Carimbos conquistados (${g.passport.completedCount}/6): ${stamped.length > 0 ? stamped.join(', ') : 'nenhum ainda'}.\nEixos faltantes: ${pending.join(', ')}.`;
+    const unlockedRanksTotal = g.badgeFamilies.reduce((acc, f) => acc + f.unlockedRank, 0);
+    const totalPossibleRanks = g.badgeFamilies.length * 8;
+    const topFamilies = g.badgeFamilies
+      .filter((f) => f.unlockedRank > 0)
+      .map((f) => `${f.title} (Rank ${f.ranks[f.unlockedRank - 1]?.roman})`);
 
     return {
-      reply: `${passportStatus}\nVocê também desbloqueou ${unlockedBadges}/${g.badges.length} selos acadêmicos.`,
+      reply: `Você desbloqueou **${unlockedRanksTotal}/${totalPossibleRanks}** ranks na Galeria de Selos (${g.horasComplementares}h acumuladas · ${g.certificadosLiberados} certificado(s)).\n${topFamilies.length > 0 ? `Destaques atuais: ${topFamilies.join(', ')}.` : 'Participe de eventos e envie avaliações para desbloquear seus primeiros selos!'}`,
       action: { type: 'NAVIGATE', targetTab: 'dashboard' },
       quickOptions: ['Recomendar próximos eventos', 'Quais eventos posso me inscrever?'],
     };
@@ -1114,8 +1103,8 @@ export function resolveLocalLdsAssistant(
     return {
       reply:
         role === 'PARTICIPANTE'
-          ? 'Seus certificados ficam na aba "Certificados" após a confirmação de presença pelo professor. Ao completar os 6 eixos do Passaporte Acadêmico, você também libera o Certificado Integral.'
-          : 'Professores emitem certificados individuais ou em lote na aba "Frequência e Presença" para participantes marcados como Presente.',
+          ? 'Seus certificados ficam disponíveis na aba "Certificados" após a confirmação da frequência mínima exigida no evento.'
+          : 'Professores emitem certificados individuais ou em lote na aba "Frequência e Presença" para participantes que atingiram o percentual mínimo exigido.',
       action: { type: 'NAVIGATE', targetTab: 'certificados' },
     };
   }
@@ -1228,11 +1217,11 @@ export function resolveLocalLdsAssistant(
         'Aqui estão as principais regras acadêmicas do **IFCE Iventus**:\n' +
         '• **Certificados:** Respeitam a presença mínima configurada no evento (padrão 75% nas sessões que contam frequência) ou regra sem emissão.\n' +
         '• **Retenção de Eventos:** Eventos encerrados ou cancelados permanecem disponíveis por 7 dias antes da remoção automática.\n' +
-        '• **Gamificação:** +150 XP por certificado, +50 XP por presença confirmada e +25 XP por avaliação pós-evento nos 6 eixos do Passaporte Acadêmico.',
+        '• **Gamificação:** +150 XP por certificado, +50 XP por presença confirmada e +25 XP por avaliação pós-evento para evoluir na Carta e Galeria de Selos.',
       action: { type: 'NONE' },
       quickOptions:
         role === 'PARTICIPANTE'
-          ? ['Status do meu passaporte', 'Meus certificados', 'Quais eventos posso me inscrever?']
+          ? ['Minhas horas e selos', 'Meus certificados', 'Quais eventos posso me inscrever?']
           : ['Criar um novo evento', 'Abrir Dashboard e Relatórios', 'Gerar descrição persuasiva'],
     };
   }
@@ -1242,7 +1231,7 @@ export function resolveLocalLdsAssistant(
       ? 'Como Administrador, posso atuar como seu Copiloto para criar eventos, gerar capas exclusivas, redigir descrições persuasivas e cronogramas, ou abrir aprovações institucionais.'
       : role === 'PROFESSOR'
       ? 'Como Professor, sou seu Copiloto de eventos: crio eventos passo a passo pelo chat, gero capas em PNG, descrições persuasivas e cronogramas, além de abrir sua chamada/frequência.'
-      : 'Como Participante, acompanho seu Passaporte Acadêmico (6 eixos), verifico seus certificados e horas, e realizo inscrições em eventos.';
+      : 'Como Participante, acompanho suas horas complementares, evolução de selos e patente na Carta, verifico certificados e realizo inscrições em eventos.';
 
   return {
     reply: `Olá, ${ctx.currentUser.nome.split(' ')[0]}! Eu sou o **Edu** (*Conectando você à Educação*), sua inteligência artificial no IFCE Iventus. ${roleCapabilities}`,
@@ -1251,7 +1240,7 @@ export function resolveLocalLdsAssistant(
       role === 'PARTICIPANTE'
         ? [
             'Recomendar próximos eventos',
-            'Status do meu passaporte',
+            'Minhas horas e selos',
             'Meus certificados',
             'Quais eventos posso me inscrever?',
           ]

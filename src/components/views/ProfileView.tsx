@@ -193,18 +193,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 max-w-4xl iv-fade-up">
+    <div className="space-y-6 max-w-5xl w-full iv-fade-up">
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
           Configurações e Perfil
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
           Edite seus dados pessoais, matrícula, foto de perfil, credenciais de acesso e tema visual da interface.
         </p>
       </div>
 
-      <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 overflow-hidden">
-        <div className="flex border-b border-slate-200/80 dark:border-white/10 px-4 sm:px-6 pt-4 gap-4 sm:gap-8 overflow-x-auto">
+      <div className="bg-white/90 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 overflow-hidden">
+        <div className="flex border-b border-slate-300 dark:border-white/10 px-4 sm:px-6 pt-4 gap-4 sm:gap-8 overflow-x-auto">
           <button
             type="button"
             onClick={() => {
@@ -213,8 +213,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             }}
             className={`pb-3.5 text-xs sm:text-sm font-semibold transition-all relative shrink-0 cursor-pointer whitespace-nowrap ${
               activeTab === 'dados_pessoais'
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'text-emerald-800 dark:text-emerald-400 font-bold'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200'
             }`}
           >
             Dados pessoais
@@ -231,8 +231,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             }}
             className={`pb-3.5 text-xs sm:text-sm font-semibold transition-all relative shrink-0 cursor-pointer whitespace-nowrap ${
               activeTab === 'alterar_senha'
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'text-emerald-800 dark:text-emerald-400 font-bold'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200'
             }`}
           >
             Alterar senha
@@ -249,8 +249,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             }}
             className={`pb-3.5 text-xs sm:text-sm font-semibold transition-all relative shrink-0 cursor-pointer whitespace-nowrap ${
               activeTab === 'aparencia'
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'text-emerald-800 dark:text-emerald-400 font-bold'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200'
             }`}
           >
             Aparência (Tema)
@@ -264,14 +264,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div
             className={`mx-4 sm:mx-6 mt-4 sm:mt-6 p-3 rounded-xl text-xs font-semibold flex items-center gap-2.5 ${
               feedback.type === 'success'
-                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
-                : 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800'
+                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800'
+                : 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-800'
             }`}
           >
             {feedback.type === 'success' ? (
-              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             ) : (
-              <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0" />
             )}
             <span>{feedback.message}</span>
           </div>
@@ -281,7 +281,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <form onSubmit={handleSaveProfile} className="p-4 sm:p-8 animate-fade-in">
             <div className="flex flex-col md:flex-row gap-6 md:gap-10">
               <div className="flex flex-col items-center shrink-0 w-full md:w-52">
-                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-400 relative overflow-hidden group">
+                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 relative overflow-hidden group">
                   {currentUser.foto_perfil ? (
                     <img
                       src={currentUser.foto_perfil}
@@ -291,7 +291,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   ) : (
                     <User className="w-14 h-14 stroke-[1.2]" />
                   )}
-                  <label className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center cursor-pointer text-white text-[11px] font-semibold">
+                  <label className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center cursor-pointer text-white text-[11px] font-semibold">
                     {isUploadingPhoto ? (
                       <Loader2 className="w-5 h-5 animate-spin mb-1" />
                     ) : (
@@ -311,7 +311,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </label>
                 </div>
 
-                <label className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline mt-3 cursor-pointer inline-flex items-center gap-1.5">
+                <label className="text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:underline mt-3 cursor-pointer inline-flex items-center gap-1.5">
                   {isUploadingPhoto && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isUploadingPhoto ? 'Otimizando foto...' : 'Alterar foto (até 10 MB)'}</span>
                   <input
@@ -326,41 +326,41 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   />
                 </label>
 
-                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 text-center leading-snug max-w-[210px]">
+                <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-400 text-center leading-snug max-w-[210px]">
                   Para um melhor enquadramento, utilize uma imagem em formato quadrado (1:1).
                 </p>
               </div>
 
               <div className="flex-1 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                     Nome completo
                   </label>
                   <input
                     type="text"
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                     E-mail
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                     required
                   />
                 </div>
 
                 {currentUser.perfil === 'PARTICIPANTE' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                       Matrícula (Caso for estudante da instituição)
                     </label>
                     <input
@@ -368,13 +368,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       value={matricula}
                       onChange={(e) => setMatricula(e.target.value)}
                       placeholder="Ex: 2026101234"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                     Telefone
                   </label>
                   <input
@@ -382,13 +382,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={telefone}
                     onChange={(e) => setTelefone(e.target.value)}
                     placeholder="(88) 99999-9999"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                   />
                 </div>
 
                 {currentUser.perfil === 'PROFESSOR' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                       Responsável por Matérias
                     </label>
                     <input
@@ -396,7 +396,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       value={materias}
                       onChange={(e) => setMaterias(e.target.value)}
                       placeholder="Ex: Engenharia de Software"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                     />
                   </div>
                 )}
@@ -419,7 +419,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         {activeTab === 'alterar_senha' && (
           <form onSubmit={handleSavePassword} className="p-4 sm:p-8 max-w-xl mx-auto space-y-4 animate-fade-in">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                 Senha atual
               </label>
               <input
@@ -427,13 +427,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 value={senhaAtual}
                 onChange={(e) => setSenhaAtual(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                 Nova senha
               </label>
               <input
@@ -441,13 +441,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 value={novaSenha}
                 onChange={(e) => setNovaSenha(e.target.value)}
                 placeholder="Mínimo 6 caracteres"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-800 dark:text-slate-300 mb-1.5">
                 Confirmar nova senha
               </label>
               <input
@@ -455,7 +455,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 value={confirmarNovaSenha}
                 onChange={(e) => setConfirmarNovaSenha(e.target.value)}
                 placeholder="Repita a nova senha"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-slate-800/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-800/80 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all"
                 required
               />
             </div>
@@ -479,7 +479,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-50">
                 Tema da Interface
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 Escolha entre o modo claro institucional ou modo escuro de baixo contraste para uso prolongado. Sua preferência é salva automaticamente neste navegador.
               </p>
             </div>
@@ -490,18 +490,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() => setTheme('light')}
                 className={`p-4 rounded-2xl border backdrop-blur-xl text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] cursor-pointer flex items-start gap-3.5 ${
                   theme === 'light'
-                    ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50 shadow-sm'
-                    : 'border-slate-200/80 dark:border-white/10 bg-white/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-white/20'
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 shadow-sm'
+                    : 'border-slate-300 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/40 hover:border-slate-400 dark:hover:border-white/20'
                 }`}
               >
-                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                   <Sun className="w-5 h-5" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-slate-900 dark:text-slate-50">
                     Modo Claro
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                     Fundo claro de alta legibilidade para ambientes iluminados.
                   </p>
                 </div>
@@ -512,8 +512,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onClick={() => setTheme('dark')}
                 className={`p-4 rounded-2xl border backdrop-blur-xl text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] cursor-pointer flex items-start gap-3.5 ${
                   theme === 'dark'
-                    ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50 shadow-sm'
-                    : 'border-slate-200/80 dark:border-white/10 bg-white/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-white/20'
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 shadow-sm'
+                    : 'border-slate-300 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/40 hover:border-slate-400 dark:hover:border-white/20'
                 }`}
               >
                 <div className="w-10 h-10 rounded-xl bg-slate-800 text-amber-300 flex items-center justify-center shrink-0">
@@ -523,7 +523,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <p className="text-sm font-bold text-slate-900 dark:text-slate-50">
                     Modo Escuro
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                     Superfícies escuras suaves para conforto visual em longas sessões.
                   </p>
                 </div>

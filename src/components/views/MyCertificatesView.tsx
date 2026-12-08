@@ -78,26 +78,26 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
         <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
           Meus certificados
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
           Acesse, visualize, baixe em PDF e comprove sua participação oficial com certificados
           emitidos pelo IFCE.
         </p>
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 text-xs font-semibold text-red-800 dark:text-red-300 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {certificados.length === 0 ? (
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-dashed border-slate-300/90 dark:border-white/15 shadow-lg p-8 sm:p-12 text-center">
-          <Award className="w-10 h-10 sm:w-12 sm:h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-          <h3 className="font-display text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-dashed border-slate-300 dark:border-white/15 shadow-lg p-8 sm:p-12 text-center">
+          <Award className="w-10 h-10 sm:w-12 sm:h-12 text-slate-400 dark:text-slate-600 mx-auto mb-3" />
+          <h3 className="font-display text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-200">
             Nenhum certificado emitido
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-sm mx-auto">
             Ao concluir um evento e ter sua presença homologada pelo professor organizador, seu
             certificado oficial ficará disponível aqui.
           </p>
@@ -111,26 +111,26 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
               return (
                 <div
                   key={`m-cert-${cert.id_certificado}-${index}`}
-                  className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/25 p-4 flex flex-col justify-between gap-3 transition-all duration-300 ease-out hover:-translate-y-0.5"
+                  className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.05] dark:shadow-black/25 p-4 flex flex-col justify-between gap-3 transition-all duration-300 ease-out hover:-translate-y-0.5"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-bold text-slate-900 dark:text-slate-50 text-sm leading-snug line-clamp-2 min-w-0">
                         {cert.evento_titulo}
                       </h3>
-                      <span className="px-2.5 py-0.5 rounded-md text-xs font-bold font-mono tabular-nums bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-md text-xs font-bold font-mono tabular-nums bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shrink-0">
                         {cert.carga_horaria || 20}h
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-emerald-800 dark:text-emerald-300 font-mono break-all inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded-md bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 max-w-full">
+                    <p className="text-[11px] text-emerald-900 dark:text-emerald-300 font-mono break-all inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800/60 max-w-full">
                       <span className="font-semibold">Código:</span>
                       <span>{cert.codigo_validacao}</span>
                     </p>
                   </div>
 
                   <div className="space-y-2.5">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums pt-2 border-t border-slate-100 dark:border-white/10">
+                    <div className="text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums pt-2 border-t border-slate-200 dark:border-white/10">
                       {cert.data_evento || new Date(cert.data_emissao).toLocaleDateString('pt-BR')}
                     </div>
 
@@ -138,7 +138,7 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                       <button
                         type="button"
                         onClick={() => handlePreview(cert)}
-                        className="py-2 px-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-all duration-300 ease-out hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer min-h-[40px]"
+                        className="py-2 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-all duration-300 ease-out hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer min-h-[40px]"
                       >
                         <Eye className="w-3.5 h-3.5 shrink-0" />
                         <span>Visualizar</span>
@@ -160,10 +160,10 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
           </div>
 
           {/* Desktop View (>= md) */}
-          <div className="hidden md:block bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/30 overflow-hidden">
+          <div className="hidden md:block bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.05] dark:shadow-black/30 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-                <thead className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-white/10 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
+                <thead className="bg-slate-100/90 dark:bg-slate-800/60 border-b border-slate-300 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-300">
                   <tr>
                     <th scope="col" className="px-6 py-4">
                       Evento
@@ -179,7 +179,7 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {certificados.map((cert, index) => {
                     const isDownloading = downloadingId === cert.id_certificado;
                     return (
@@ -197,11 +197,11 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                           </div>
                         </td>
 
-                        <td className="px-6 py-4 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                        <td className="px-6 py-4 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
                           {cert.data_evento || new Date(cert.data_emissao).toLocaleDateString('pt-BR')}
                         </td>
 
-                        <td className="px-6 py-4 text-xs font-semibold font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                        <td className="px-6 py-4 text-xs font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {cert.carga_horaria || 20}h
                         </td>
 
@@ -210,7 +210,7 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                             <button
                               type="button"
                               onClick={() => handlePreview(cert)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-100/90 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 active:scale-[0.98]"
+                              className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 active:scale-[0.98]"
                               title="Visualizar Certificado"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -220,7 +220,7 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                               type="button"
                               onClick={() => handleDownload(cert)}
                               disabled={isDownloading}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white border border-emerald-200/80 dark:border-emerald-700/50 hover:border-emerald-600 text-xs font-bold inline-flex items-center gap-1.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white border border-emerald-300 dark:border-emerald-700/50 hover:border-emerald-600 text-xs font-bold inline-flex items-center gap-1.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] cursor-pointer"
                               title="Baixar Certificado Oficial em PDF"
                             >
                               <Download className="w-3.5 h-3.5" />
@@ -254,9 +254,9 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
               role="dialog"
               aria-modal="true"
               aria-labelledby="cert-preview-modal-title"
-              className="w-full max-w-5xl max-h-[92dvh] flex flex-col bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-950/30 dark:shadow-black/75 overflow-hidden iv-modal-in"
+              className="w-full max-w-5xl max-h-[92dvh] flex flex-col bg-white dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl sm:rounded-3xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-950/30 dark:shadow-black/75 overflow-hidden iv-modal-in"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-200/80 dark:border-white/10 shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-white/10 shrink-0">
                 <div className="min-w-0">
                   <h2
                     id="cert-preview-modal-title"
@@ -264,7 +264,7 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                   >
                     {previewCert.evento_titulo}
                   </h2>
-                  <p className="text-[11px] sm:text-xs font-mono text-slate-500 dark:text-slate-400 break-all mt-0.5">
+                  <p className="text-[11px] sm:text-xs font-mono text-slate-600 dark:text-slate-400 break-all mt-0.5">
                     Chave: {previewCert.codigo_validacao} · {previewCert.carga_horaria || 20}h
                   </p>
                 </div>
@@ -280,7 +280,7 @@ export const MyCertificatesView: React.FC<MyCertificatesViewProps> = ({ certific
                   <button
                     type="button"
                     onClick={handleClosePreview}
-                    className="w-9 h-9 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all duration-300 ease-out cursor-pointer shrink-0"
+                    className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 flex items-center justify-center transition-all duration-300 ease-out cursor-pointer shrink-0"
                     aria-label="Fechar visualização"
                   >
                     <X className="w-4 h-4" />

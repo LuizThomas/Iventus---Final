@@ -98,7 +98,7 @@ export const AccessibilityWidget: React.FC = () => {
           role="dialog"
           aria-modal="false"
           aria-label="Painel de acessibilidade universal"
-          className="w-[calc(100vw-2rem)] sm:w-80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-white/15 rounded-2xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 overflow-hidden iv-modal-in"
+          className="w-[calc(100vw-2rem)] sm:w-80 bg-white dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-300 dark:border-white/15 rounded-2xl shadow-2xl shadow-slate-950/30 dark:shadow-black/75 overflow-hidden iv-modal-in"
         >
           {/* Header */}
           <div className="px-4 py-3 bg-gradient-to-r from-blue-700 to-indigo-700 text-white flex items-center justify-between gap-2">
@@ -108,7 +108,7 @@ export const AccessibilityWidget: React.FC = () => {
                 <h2 className="font-display text-xs sm:text-sm font-bold leading-tight truncate">
                   Acessibilidade Universal
                 </h2>
-                <p className="text-[10px] text-blue-100/90 truncate">
+                <p className="text-[10px] text-blue-100/95 truncate">
                   Controles visuais e leitura (WCAG 2.1 AA)
                 </p>
               </div>
@@ -125,12 +125,12 @@ export const AccessibilityWidget: React.FC = () => {
 
           <div className="p-3.5 space-y-3 max-h-[65vh] overflow-y-auto">
             {/* Font size controls */}
-            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-white/10 space-y-2">
+            <div className="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 border border-slate-300 dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-800 dark:text-slate-100">
+                <span className="font-bold text-slate-900 dark:text-slate-100">
                   Tamanho do Texto
                 </span>
-                <span className="font-mono font-bold text-blue-700 dark:text-blue-300 tabular-nums">
+                <span className="font-mono font-bold text-blue-800 dark:text-blue-300 tabular-nums">
                   {getFontPercentLabel(prefs.fontStep)}
                 </span>
               </div>
@@ -142,7 +142,7 @@ export const AccessibilityWidget: React.FC = () => {
                   }
                   disabled={prefs.fontStep <= -1}
                   aria-label="Diminuir tamanho da fonte"
-                  className="py-1.5 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 disabled:opacity-40 cursor-pointer transition-colors"
+                  className="py-1.5 px-2 rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-900 dark:text-slate-100 disabled:opacity-40 cursor-pointer transition-colors"
                 >
                   A-
                 </button>
@@ -152,8 +152,8 @@ export const AccessibilityWidget: React.FC = () => {
                   aria-label="Restaurar tamanho padrão da fonte"
                   className={`py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                     prefs.fontStep === 0
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'
+                      ? 'bg-blue-700 text-white border-blue-700'
+                      : 'border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100'
                   }`}
                 >
                   A
@@ -165,7 +165,7 @@ export const AccessibilityWidget: React.FC = () => {
                   }
                   disabled={prefs.fontStep >= 2}
                   aria-label="Aumentar tamanho da fonte"
-                  className="py-1.5 px-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 disabled:opacity-40 cursor-pointer transition-colors"
+                  className="py-1.5 px-2 rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-900 dark:text-slate-100 disabled:opacity-40 cursor-pointer transition-colors"
                 >
                   A+
                 </button>
@@ -216,19 +216,19 @@ export const AccessibilityWidget: React.FC = () => {
                     onClick={() => toggleOption(key, label)}
                     className={`w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-all cursor-pointer ${
                       enabled
-                        ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-500/60 text-blue-950 dark:text-blue-100'
-                        : 'bg-white dark:bg-slate-800/50 border-slate-200/80 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'
+                        ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-600/70 text-blue-950 dark:text-blue-100'
+                        : 'bg-white dark:bg-slate-800/50 border-slate-300 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100'
                     }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <Icon
                         className={`w-4 h-4 shrink-0 mt-0.5 ${
-                          enabled ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'
+                          enabled ? 'text-blue-700 dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'
                         }`}
                       />
                       <div className="min-w-0">
                         <span className="text-xs font-bold block leading-tight">{label}</span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                        <span className="text-[10px] text-slate-600 dark:text-slate-400 block mt-0.5">
                           {desc}
                         </span>
                       </div>
@@ -236,7 +236,7 @@ export const AccessibilityWidget: React.FC = () => {
                     <span
                       aria-hidden="true"
                       className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                        enabled ? 'bg-blue-600 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'
+                        enabled ? 'bg-blue-700 justify-end' : 'bg-slate-400 dark:bg-slate-600 justify-start'
                       }`}
                     >
                       <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
@@ -249,7 +249,7 @@ export const AccessibilityWidget: React.FC = () => {
             <button
               type="button"
               onClick={handleReset}
-              className="w-full py-2 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Restaurar Padrão</span>

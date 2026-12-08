@@ -114,14 +114,14 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
           <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
             Feedbacks e Avaliações dos Eventos
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
             {isAdmin
               ? 'Visão consolidada de todas as notas e comentários enviados pelos participantes na plataforma.'
               : 'Acompanhe as avaliações, notas e comentários enviados pelos participantes nos seus eventos.'}
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-bold text-emerald-700 dark:text-emerald-300 self-start sm:self-auto whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/25 text-xs font-bold text-emerald-800 dark:text-emerald-300 self-start sm:self-auto whitespace-nowrap">
           <MessageSquareText className="w-4 h-4 shrink-0" />
           <span>
             {scopedFeedbacks.length}{' '}
@@ -132,81 +132,81 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
 
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Total</span>
-            <MessageSquareText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <MessageSquareText className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
           </div>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1.5">
             {stats.total}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             Feedbacks filtrados
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Nota Média</span>
             <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-1.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1.5">
             {stats.total > 0 ? stats.average.toFixed(1) : '—'}
-            <span className="text-xs font-normal text-slate-400 dark:text-slate-500 ml-1">/ 5.0</span>
+            <span className="text-xs font-normal text-slate-600 dark:text-slate-500 ml-1">/ 5.0</span>
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             Satisfação geral
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Check-in</span>
-            <CheckCircle2 className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+            <CheckCircle2 className="w-4 h-4 text-sky-700 dark:text-sky-400" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-sky-700 dark:text-sky-400 mt-1.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-sky-800 dark:text-sky-400 mt-1.5">
             {stats.checkInRate}%
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             Confirmaram presença
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Eventos</span>
-            <Award className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+            <Award className="w-4 h-4 text-violet-700 dark:text-violet-400" />
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-violet-700 dark:text-violet-400 mt-1.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-violet-800 dark:text-violet-400 mt-1.5">
             {stats.distinctEvents}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             Com avaliações
           </p>
         </div>
       </div>
 
       {/* Filters Toolbar */}
-      <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-sm p-3 sm:p-4 flex flex-col md:flex-row gap-2.5">
+      <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-sm p-3 sm:p-4 flex flex-col md:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar por evento, participante ou comentário..."
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-slate-800 dark:text-slate-100 min-h-[38px]"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 min-h-[38px]"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:w-auto">
           <div className="relative flex items-center">
-            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+            <Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute left-3 pointer-events-none" />
             <select
               aria-label="Filtrar por evento"
               value={selectedEventoId}
               onChange={(e) => setSelectedEventoId(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/80 font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer min-h-[38px]"
+              className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/80 font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600 cursor-pointer min-h-[38px]"
             >
               <option value="TODOS">Todos os eventos</option>
               {availableEvents.map((ev) => (
@@ -221,7 +221,7 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
             aria-label="Filtrar por nota"
             value={ratingFilter}
             onChange={(e) => setRatingFilter(e.target.value as any)}
-            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-slate-800/80 font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer min-h-[38px]"
+            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/80 font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-600 cursor-pointer min-h-[38px]"
           >
             <option value="TODAS">Todas as notas</option>
             <option value="5">5 estrelas</option>
@@ -233,12 +233,12 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
 
       {/* Feedback Cards */}
       {filteredFeedbacks.length === 0 ? (
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-dashed border-slate-300/90 dark:border-white/15 p-10 text-center space-y-2">
-          <MessageSquareText className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-10 text-center space-y-2">
+          <MessageSquareText className="w-9 h-9 text-slate-400 dark:text-slate-600 mx-auto" />
           <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
             Nenhum feedback encontrado
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
             {scopedFeedbacks.length === 0
               ? 'Ainda não há avaliações enviadas pelos participantes para os eventos exibidos neste perfil.'
               : 'Tente ajustar os filtros de busca, evento ou nota selecionada.'}
@@ -258,7 +258,7 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
             return (
               <article
                 key={fb.id_feedback}
-                className="bg-white/85 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-3.5"
+                className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-3.5"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
@@ -266,9 +266,9 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
                       <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50 leading-snug line-clamp-2">
                         {eventTitle}
                       </h3>
-                      <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-600 dark:text-slate-400">
                         {ev?.categoria && (
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 font-semibold">
                             {ev.categoria}
                           </span>
                         )}
@@ -289,42 +289,42 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
                             key={star}
                             className={`w-4 h-4 ${
                               star <= fb.nota
-                                ? 'text-amber-400 fill-amber-400'
+                                ? 'text-amber-500 fill-amber-400'
                                 : 'text-slate-300 dark:text-slate-700'
                             }`}
                           />
                         ))}
                       </div>
-                      <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">
+                      <span className="text-[11px] font-mono font-bold text-amber-800 dark:text-amber-300 mt-0.5 tabular-nums">
                         {fb.nota}.0 / 5
                       </span>
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-50/85 dark:bg-slate-800/50 border border-slate-200/70 dark:border-white/10">
+                  <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-300/80 dark:border-white/10">
                     {fb.comentario?.trim() ? (
-                      <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+                      <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed break-words">
                         “{fb.comentario.trim()}”
                       </p>
                     ) : (
-                      <p className="text-xs italic text-slate-400 dark:text-slate-500">
+                      <p className="text-xs italic text-slate-600 dark:text-slate-400">
                         Participante registrou apenas a avaliação por estrelas.
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <div className="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
                       <UserIcon className="w-3.5 h-3.5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                      <p className="font-bold text-slate-900 dark:text-slate-200 truncate">
                         {fb.usuario_nome || `Participante #${fb.id_usuario}`}
                       </p>
                       {fb.usuario_email && (
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
                           {fb.usuario_email}
                         </p>
                       )}
@@ -334,8 +334,8 @@ export const EventFeedbacksView: React.FC<EventFeedbacksViewProps> = ({
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold shrink-0 ${
                       fb.check_in_confirmado
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-300 dark:border-white/10'
                     }`}
                   >
                     <CheckCircle2 className="w-3 h-3" />

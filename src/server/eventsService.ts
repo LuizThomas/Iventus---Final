@@ -776,16 +776,26 @@ export async function createEvent(
   const tipoEvento =
     normalizeEventTypeValue(input.tipo_evento) ||
     inferEventType({ titulo, descricao, categoria });
-  const rawHours = Number(input.carga_horaria);
-  const cargaHoraria =
-    Number.isFinite(rawHours) && rawHours >= 1
-      ? Math.min(200, Math.round(rawHours))
-      : 20;
-  const rawVagas = Number(input.limite_vagas);
-  const limiteVagas =
-    Number.isFinite(rawVagas) && rawVagas >= 5
-      ? Math.min(5000, Math.round(rawVagas))
-      : 100;
+  const parseStrictRange = (
+    raw: unknown,
+    fallback: number,
+    min: number,
+    max: number,
+    label: string,
+    unit: string
+  ): number => {
+    if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+    const num = Number(raw);
+    if (!Number.isFinite(num) || !Number.isInteger(num) || num < min || num > max) {
+      const err = new Error(`${label} deve ser um número inteiro entre ${min}${unit} e ${max}${unit}.`);
+      (err as any).statusCode = 400;
+      throw err;
+    }
+    return num;
+  };
+
+  const cargaHoraria = parseStrictRange(input.carga_horaria, 20, 1, 500, 'A carga horária', 'h');
+  const limiteVagas = parseStrictRange(input.limite_vagas, 100, 1, 5000, 'O limite de vagas', '');
   const dataInicio = input.data_inicio || new Date(Date.now() + 7 * 86400000).toISOString();
   const dataFim = input.data_fim || new Date(Date.now() + 8 * 86400000).toISOString();
   const inicioInsc = input.inicio_inscricoes || new Date().toISOString();
@@ -794,10 +804,9 @@ export async function createEvent(
   const horarioFormatado = input.horario_formatado?.trim() || '08:00h - 18:00h';
   const coOrganizadoresIds = parseCoOrganizerIds(input.co_organizadores_ids, user.id_usuario);
   const emiteCertificado = input.emite_certificado !== false;
-  const rawMinPercent = Number(input.percentual_minimo_presenca);
-  const percentualMinimoPresenca = Number.isFinite(rawMinPercent)
-    ? Math.max(0, Math.min(100, Math.round(rawMinPercent)))
-    : 75;
+  const percentualMinimoPresenca = emiteCertificado
+    ? parseStrictRange(input.percentual_minimo_presenca, 75, 0, 100, 'O percentual mínimo de presença', '%')
+    : 0;
 
   const cleanSubatividades = Array.isArray(input.subatividades)
     ? input.subatividades
@@ -1041,14 +1050,49 @@ export async function updateEvent(
     updates.banner_url !== undefined ? sanitizeImageUrlOrDataUri(updates.banner_url) : undefined;
   const normalizedCategory = updates.categoria ? normalizeCategoryValue(updates.categoria) : null;
   const normalizedEventType = updates.tipo_evento ? normalizeEventTypeValue(updates.tipo_evento) : null;
-  const normalizedHours =
-    updates.carga_horaria && Number.isFinite(Number(updates.carga_horaria))
-      ? Math.max(1, Math.min(200, Math.round(Number(updates.carga_horaria))))
-      : null;
-  const normalizedVagas =
-    updates.limite_vagas && Number.isFinite(Number(updates.limite_vagas))
-      ? Math.max(5, Math.min(5000, Math.round(Number(updates.limite_vagas))))
-      : null;
+  const parseOptionalStrictRange = (
+    raw: unknown,
+    min: number,
+    max: number,
+    label: string,
+    unit: string
+  ): number | null => {
+    if (raw === undefined || raw === null) return null;
+    if (String(raw).trim() === '') {
+      const err = new Error(`${label} é obrigatório e deve estar entre ${min}${unit} e ${max}${unit}.`);
+      (err as any).statusCode = 400;
+      throw err;
+    }
+    const num = Number(raw);
+    if (!Number.isFinite(num) || !Number.isInteger(num) || num < min || num > max) {
+      const err = new Error(`${label} deve ser um número inteiro entre ${min}${unit} e ${max}${unit}.`);
+      (err as any).statusCode = 400;
+      throw err;
+    }
+    return num;
+  };
+
+  const normalizedHours = parseOptionalStrictRange(
+    updates.carga_horaria,
+    1,
+    500,
+    'A carga horária',
+    'h'
+  );
+  const normalizedVagas = parseOptionalStrictRange(
+    updates.limite_vagas,
+    1,
+    5000,
+    'O limite de vagas',
+    ''
+  );
+  const normalizedMinPercent = parseOptionalStrictRange(
+    updates.percentual_minimo_presenca,
+    0,
+    100,
+    'O percentual mínimo de presença',
+    '%'
+  );
 
   if (isConfiguredWithRealDatabase) {
     const existingRes = await query('SELECT * FROM evento WHERE id_evento = $1', [eventoId]);
@@ -1094,9 +1138,8 @@ export async function updateEvent(
         ? updates.emite_certificado
         : existing.emite_certificado !== false;
     const nextMinPercent =
-      updates.percentual_minimo_presenca !== undefined &&
-      Number.isFinite(Number(updates.percentual_minimo_presenca))
-        ? Math.max(0, Math.min(100, Math.round(Number(updates.percentual_minimo_presenca))))
+      normalizedMinPercent !== null
+        ? normalizedMinPercent
         : Number(existing.percentual_minimo_presenca ?? 75);
 
     const updatedRes = await query(
@@ -1142,9 +1185,21 @@ export async function updateEvent(
     );
     const updated = updatedRes.rows[0];
 
-    if (normalizedVagas) {
+    if (normalizedVagas !== null) {
       await query(`UPDATE atividade SET limite_vagas = $1 WHERE id_evento = $2`, [
         normalizedVagas,
+        eventoId,
+      ]);
+    }
+    if (normalizedHours !== null) {
+      const countRes = await query<{ cnt: number }>(
+        `SELECT COUNT(*)::int AS cnt FROM atividade WHERE id_evento = $1`,
+        [eventoId]
+      );
+      const actCount = Math.max(1, Number(countRes.rows[0]?.cnt || 1));
+      const perActHours = Math.max(1, Math.round(normalizedHours / actCount));
+      await query(`UPDATE atividade SET carga_horaria = $1 WHERE id_evento = $2`, [
+        perActHours,
         eventoId,
       ]);
     }
@@ -1223,6 +1278,15 @@ export async function updateEvent(
             toDeleteIds,
           ]);
         }
+
+        const effectiveHours = Number(updated.carga_horaria || 20);
+        const effectiveVagas = Number(updated.limite_vagas || 100);
+        const perActHours = Math.max(1, Math.round(effectiveHours / Math.max(1, cleanSubs.length)));
+        await query(`UPDATE atividade SET carga_horaria = $1, limite_vagas = $2 WHERE id_evento = $3`, [
+          perActHours,
+          effectiveVagas,
+          eventoId,
+        ]);
       }
     }
 
@@ -1360,19 +1424,20 @@ export async function updateEvent(
   if (typeof updates.emite_certificado === 'boolean') {
     ev.emite_certificado = updates.emite_certificado;
   }
-  if (
-    updates.percentual_minimo_presenca !== undefined &&
-    Number.isFinite(Number(updates.percentual_minimo_presenca))
-  ) {
-    ev.percentual_minimo_presenca = Math.max(
-      0,
-      Math.min(100, Math.round(Number(updates.percentual_minimo_presenca)))
-    );
+  if (normalizedMinPercent !== null) {
+    ev.percentual_minimo_presenca = normalizedMinPercent;
   }
   if (normalizedCategory) ev.categoria = normalizedCategory;
   if (normalizedEventType) ev.tipo_evento = normalizedEventType;
-  if (normalizedHours) ev.carga_horaria = normalizedHours;
-  if (normalizedVagas) {
+  if (normalizedHours !== null) {
+    ev.carga_horaria = normalizedHours;
+    const evActs = inMemoryActivities.filter((a) => a.id_evento === eventoId);
+    const perActHours = Math.max(1, Math.round(normalizedHours / Math.max(1, evActs.length)));
+    evActs.forEach((a) => {
+      a.carga_horaria = perActHours;
+    });
+  }
+  if (normalizedVagas !== null) {
     ev.limite_vagas = normalizedVagas;
     inMemoryActivities
       .filter((a) => a.id_evento === eventoId)

@@ -1057,7 +1057,7 @@ export default function App() {
       <div className="min-h-screen flex flex-col justify-between p-6">
         {skipToContentLink}
         <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center focus:outline-none">
-          <div className="max-w-md w-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-900/10 dark:shadow-black/50 p-8 text-center space-y-4 iv-fade-up">
+          <div className="max-w-md w-full bg-white dark:bg-slate-900/85 backdrop-blur-xl rounded-3xl border border-slate-300 dark:border-white/10 iv-zenith-card shadow-2xl shadow-slate-900/10 dark:shadow-black/50 p-6 sm:p-8 text-center space-y-4 iv-fade-up">
             <Logo size="md" showText={false} />
             <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
               {currentUser.perfil === 'PROFESSOR'
@@ -1066,7 +1066,7 @@ export default function App() {
                   : 'Aguardando Aprovação Administrativa'
                 : 'Confirmação de E-mail Pendente'}
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
               {currentUser.perfil === 'PROFESSOR'
                 ? currentUser.status_conta === 'RECUSADO'
                   ? 'Sua solicitação de acesso como professor foi rejeitada pela administração.'
@@ -1132,7 +1132,7 @@ export default function App() {
         isMobileMenuOpen={isMobileMenuOpen}
       />
 
-      <div className="flex-1 flex overflow-x-clip relative">
+      <div className="flex-1 flex min-w-0 overflow-x-clip relative">
         <Sidebar
           userRole={currentUser.perfil}
           activeTab={activeTab}
@@ -1148,7 +1148,7 @@ export default function App() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-6 overflow-y-auto max-w-7xl mx-auto w-full min-w-0 focus:outline-none"
+          className="flex-1 p-3 sm:p-6 lg:p-8 pb-8 overflow-y-auto overflow-x-hidden max-w-7xl mx-auto w-full min-w-0 focus:outline-none"
         >
           <div key={activeTab} className="animate-fade-in">
             {activeTab === 'dashboard' && (
@@ -1254,7 +1254,7 @@ export default function App() {
             )}
 
             {activeTab === 'configuracoes' && (
-              <div className="space-y-6 max-w-4xl">
+              <div className="space-y-6 max-w-5xl w-full">
                 <ProfileView
                   currentUser={currentUser}
                   onUpdateProfile={handleUpdateProfile}

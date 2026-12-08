@@ -63,8 +63,6 @@ const VALID_BADGE_FAMILY_IDS = new Set([
   'destruidor',
   'disciplinado',
   'enciclopedico',
-  'implacavel',
-  'pesquisador',
   'voz_ativa',
 ]);
 

@@ -10,14 +10,6 @@ export type StatusPresenca = 'P' | 'F' | 'J';
 
 export type CategoriaEvento = 'Ensino' | 'Pesquisa' | 'Extensão' | 'Workshop';
 
-export type PassportAxisId =
-  | 'Ensino'
-  | 'Pesquisa'
-  | 'Extensao'
-  | 'Workshop'
-  | 'Inovacao'
-  | 'Simposios';
-
 export type TipoEvento =
   | 'Palestra'
   | 'Oficina / Workshop'
@@ -31,8 +23,6 @@ export type BadgeFamilyId =
   | 'destruidor'
   | 'disciplinado'
   | 'enciclopedico'
-  | 'implacavel'
-  | 'pesquisador'
   | 'voz_ativa';
 
 export interface Usuario {

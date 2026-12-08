@@ -50,15 +50,15 @@ export const EVENT_THEMES: Record<TipoEvento, EventThemeConfig> = {
     icon: Mic,
     topAccentGradient: 'from-sky-400 via-blue-500 to-indigo-500',
     cardTintClass:
-      'bg-gradient-to-b from-sky-50/55 via-white/85 to-white/90 dark:from-sky-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
+      'bg-gradient-to-b from-sky-50/75 via-white to-white dark:from-sky-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
     cardHoverBorderClass:
-      'hover:border-sky-400/60 dark:hover:border-sky-400/45 hover:shadow-sky-900/[0.09]',
+      'hover:border-sky-500/70 dark:hover:border-sky-400/45 hover:shadow-sky-900/[0.09]',
     badgeClass:
-      'bg-sky-50/90 dark:bg-sky-950/75 text-sky-800 dark:text-sky-200 border-sky-200/80 dark:border-sky-700/60',
+      'bg-sky-100/90 dark:bg-sky-950/75 text-sky-900 dark:text-sky-200 border-sky-300 dark:border-sky-700/60',
     bannerBadgeClass:
-      'bg-sky-950/75 text-sky-100 border-sky-400/40 backdrop-blur-md',
+      'bg-sky-950/80 text-sky-100 border-sky-400/40 backdrop-blur-md',
     iconBoxClass:
-      'bg-sky-100/90 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 border-sky-200/70 dark:border-sky-700/50',
+      'bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-700/50',
     progressBarGradient: 'from-sky-500 to-blue-600',
     titleHoverClass: 'group-hover:text-sky-700 dark:group-hover:text-sky-300',
     ctaButtonClass:
@@ -79,17 +79,17 @@ export const EVENT_THEMES: Record<TipoEvento, EventThemeConfig> = {
     icon: Wrench,
     topAccentGradient: 'from-amber-400 via-orange-500 to-rose-500',
     cardTintClass:
-      'bg-gradient-to-b from-amber-50/55 via-white/85 to-white/90 dark:from-amber-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
+      'bg-gradient-to-b from-amber-50/75 via-white to-white dark:from-amber-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
     cardHoverBorderClass:
-      'hover:border-amber-400/60 dark:hover:border-amber-400/45 hover:shadow-amber-900/[0.09]',
+      'hover:border-amber-500/70 dark:hover:border-amber-400/45 hover:shadow-amber-900/[0.09]',
     badgeClass:
-      'bg-amber-50/90 dark:bg-amber-950/75 text-amber-800 dark:text-amber-200 border-amber-200/80 dark:border-amber-700/60',
+      'bg-amber-100/90 dark:bg-amber-950/75 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700/60',
     bannerBadgeClass:
-      'bg-amber-950/75 text-amber-100 border-amber-400/40 backdrop-blur-md',
+      'bg-amber-950/80 text-amber-100 border-amber-400/40 backdrop-blur-md',
     iconBoxClass:
-      'bg-amber-100/90 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-700/50',
+      'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700/50',
     progressBarGradient: 'from-amber-500 to-orange-500',
-    titleHoverClass: 'group-hover:text-amber-700 dark:group-hover:text-amber-300',
+    titleHoverClass: 'group-hover:text-amber-800 dark:group-hover:text-amber-300',
     ctaButtonClass:
       'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 shadow-amber-600/20',
     canvasColors: {
@@ -108,17 +108,17 @@ export const EVENT_THEMES: Record<TipoEvento, EventThemeConfig> = {
     icon: Trophy,
     topAccentGradient: 'from-rose-400 via-pink-500 to-fuchsia-500',
     cardTintClass:
-      'bg-gradient-to-b from-rose-50/55 via-white/85 to-white/90 dark:from-rose-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
+      'bg-gradient-to-b from-rose-50/75 via-white to-white dark:from-rose-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
     cardHoverBorderClass:
-      'hover:border-rose-400/60 dark:hover:border-rose-400/45 hover:shadow-rose-900/[0.09]',
+      'hover:border-rose-500/70 dark:hover:border-rose-400/45 hover:shadow-rose-900/[0.09]',
     badgeClass:
-      'bg-rose-50/90 dark:bg-rose-950/75 text-rose-800 dark:text-rose-200 border-rose-200/80 dark:border-rose-700/60',
+      'bg-rose-100/90 dark:bg-rose-950/75 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-700/60',
     bannerBadgeClass:
-      'bg-rose-950/75 text-rose-100 border-rose-400/40 backdrop-blur-md',
+      'bg-rose-950/80 text-rose-100 border-rose-400/40 backdrop-blur-md',
     iconBoxClass:
-      'bg-rose-100/90 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 border-rose-200/70 dark:border-rose-700/50',
+      'bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700/50',
     progressBarGradient: 'from-rose-500 to-fuchsia-500',
-    titleHoverClass: 'group-hover:text-rose-700 dark:group-hover:text-rose-300',
+    titleHoverClass: 'group-hover:text-rose-800 dark:group-hover:text-rose-300',
     ctaButtonClass:
       'bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 shadow-rose-600/20',
     canvasColors: {
@@ -137,17 +137,17 @@ export const EVENT_THEMES: Record<TipoEvento, EventThemeConfig> = {
     icon: BookOpen,
     topAccentGradient: 'from-emerald-400 via-teal-500 to-cyan-500',
     cardTintClass:
-      'bg-gradient-to-b from-emerald-50/55 via-white/85 to-white/90 dark:from-emerald-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
+      'bg-gradient-to-b from-emerald-50/75 via-white to-white dark:from-emerald-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
     cardHoverBorderClass:
-      'hover:border-emerald-400/60 dark:hover:border-emerald-400/45 hover:shadow-emerald-900/[0.09]',
+      'hover:border-emerald-500/70 dark:hover:border-emerald-400/45 hover:shadow-emerald-900/[0.09]',
     badgeClass:
-      'bg-emerald-50/90 dark:bg-emerald-950/75 text-emerald-800 dark:text-emerald-200 border-emerald-200/80 dark:border-emerald-700/60',
+      'bg-emerald-100/90 dark:bg-emerald-950/75 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/60',
     bannerBadgeClass:
-      'bg-emerald-950/75 text-emerald-100 border-emerald-400/40 backdrop-blur-md',
+      'bg-emerald-950/80 text-emerald-100 border-emerald-400/40 backdrop-blur-md',
     iconBoxClass:
-      'bg-emerald-100/90 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-700/50',
+      'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/50',
     progressBarGradient: 'from-emerald-500 to-teal-500',
-    titleHoverClass: 'group-hover:text-emerald-700 dark:group-hover:text-emerald-300',
+    titleHoverClass: 'group-hover:text-emerald-800 dark:group-hover:text-emerald-300',
     ctaButtonClass:
       'bg-gradient-to-r from-[#16a34a] to-emerald-600 hover:from-[#15803d] hover:to-emerald-500 shadow-emerald-600/20',
     canvasColors: {
@@ -166,17 +166,17 @@ export const EVENT_THEMES: Record<TipoEvento, EventThemeConfig> = {
     icon: Landmark,
     topAccentGradient: 'from-violet-400 via-purple-500 to-indigo-500',
     cardTintClass:
-      'bg-gradient-to-b from-violet-50/55 via-white/85 to-white/90 dark:from-violet-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
+      'bg-gradient-to-b from-violet-50/75 via-white to-white dark:from-violet-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
     cardHoverBorderClass:
-      'hover:border-violet-400/60 dark:hover:border-violet-400/45 hover:shadow-violet-900/[0.09]',
+      'hover:border-violet-500/70 dark:hover:border-violet-400/45 hover:shadow-violet-900/[0.09]',
     badgeClass:
-      'bg-violet-50/90 dark:bg-violet-950/75 text-violet-800 dark:text-violet-200 border-violet-200/80 dark:border-violet-700/60',
+      'bg-violet-100/90 dark:bg-violet-950/75 text-violet-900 dark:text-violet-200 border-violet-300 dark:border-violet-700/60',
     bannerBadgeClass:
-      'bg-violet-950/75 text-violet-100 border-violet-400/40 backdrop-blur-md',
+      'bg-violet-950/80 text-violet-100 border-violet-400/40 backdrop-blur-md',
     iconBoxClass:
-      'bg-violet-100/90 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 border-violet-200/70 dark:border-violet-700/50',
+      'bg-violet-100 dark:bg-violet-900/60 text-violet-800 dark:text-violet-300 border-violet-300 dark:border-violet-700/50',
     progressBarGradient: 'from-violet-500 to-indigo-500',
-    titleHoverClass: 'group-hover:text-violet-700 dark:group-hover:text-violet-300',
+    titleHoverClass: 'group-hover:text-violet-800 dark:group-hover:text-violet-300',
     ctaButtonClass:
       'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-violet-600/20',
     canvasColors: {
@@ -195,17 +195,17 @@ export const EVENT_THEMES: Record<TipoEvento, EventThemeConfig> = {
     icon: Compass,
     topAccentGradient: 'from-teal-400 via-cyan-500 to-sky-500',
     cardTintClass:
-      'bg-gradient-to-b from-teal-50/55 via-white/85 to-white/90 dark:from-teal-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
+      'bg-gradient-to-b from-teal-50/75 via-white to-white dark:from-teal-950/25 dark:via-slate-900/80 dark:to-slate-900/85',
     cardHoverBorderClass:
-      'hover:border-teal-400/60 dark:hover:border-teal-400/45 hover:shadow-teal-900/[0.09]',
+      'hover:border-teal-500/70 dark:hover:border-teal-400/45 hover:shadow-teal-900/[0.09]',
     badgeClass:
-      'bg-teal-50/90 dark:bg-teal-950/75 text-teal-800 dark:text-teal-200 border-teal-200/80 dark:border-teal-700/60',
+      'bg-teal-100/90 dark:bg-teal-950/75 text-teal-900 dark:text-teal-200 border-teal-300 dark:border-teal-700/60',
     bannerBadgeClass:
-      'bg-teal-950/75 text-teal-100 border-teal-400/40 backdrop-blur-md',
+      'bg-teal-950/80 text-teal-100 border-teal-400/40 backdrop-blur-md',
     iconBoxClass:
-      'bg-teal-100/90 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 border-teal-200/70 dark:border-teal-700/50',
+      'bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700/50',
     progressBarGradient: 'from-teal-500 to-cyan-500',
-    titleHoverClass: 'group-hover:text-teal-700 dark:group-hover:text-teal-300',
+    titleHoverClass: 'group-hover:text-teal-800 dark:group-hover:text-teal-300',
     ctaButtonClass:
       'bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-500 hover:to-cyan-500 shadow-teal-600/20',
     canvasColors: {

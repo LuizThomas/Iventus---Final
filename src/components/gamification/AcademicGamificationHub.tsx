@@ -1,25 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Award,
   Check,
   CheckCircle2,
-  Download,
   Lock,
   SlidersHorizontal,
   Sparkles,
-  Stamp,
   Star,
   Target,
   Loader2,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import {
   CategoriaEvento,
   Certificado,
   Evento,
   EventoFeedback,
   Inscricao,
-  PassportAxisId,
   Usuario,
 } from '../../types';
 import {
@@ -28,11 +23,10 @@ import {
   XP_PER_FEEDBACK,
   inferEventCategory,
 } from '../../utils/gamification';
-import { gerarCertificadoPDF } from '../../utils/pdfGenerator';
 import { RankBadgeEmblem } from './BadgeEmblems';
 import { CardBadgePickerModal } from './CardBadgePickerModal';
 
-type HubTab = 'passaporte' | 'selos' | 'feedback';
+type HubTab = 'selos' | 'feedback';
 
 interface AcademicGamificationHubProps {
   user: Usuario;
@@ -50,45 +44,16 @@ interface AcademicGamificationHubProps {
   compactLayout?: boolean;
 }
 
-const PASSPORT_AXIS_STYLES: Record<
-  PassportAxisId,
-  {
-    accentText: string;
-    stampRing: string;
-    stampBg: string;
+function formatCompactThreshold(unitLabel: string, threshold: number): string {
+  if (unitLabel === 'horas') return `${threshold}h`;
+  if (unitLabel === 'XP') {
+    if (threshold >= 1000) {
+      return `${(threshold / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+    }
+    return `${threshold}`;
   }
-> = {
-  Ensino: {
-    accentText: 'text-emerald-700 dark:text-emerald-400',
-    stampRing: 'border-emerald-500/70 dark:border-emerald-400/60',
-    stampBg: 'bg-emerald-500/10 dark:bg-emerald-400/10',
-  },
-  Pesquisa: {
-    accentText: 'text-sky-700 dark:text-sky-400',
-    stampRing: 'border-sky-500/70 dark:border-sky-400/60',
-    stampBg: 'bg-sky-500/10 dark:bg-sky-400/10',
-  },
-  Extensao: {
-    accentText: 'text-amber-700 dark:text-amber-400',
-    stampRing: 'border-amber-500/70 dark:border-amber-400/60',
-    stampBg: 'bg-amber-500/10 dark:bg-amber-400/10',
-  },
-  Workshop: {
-    accentText: 'text-violet-700 dark:text-violet-400',
-    stampRing: 'border-violet-500/70 dark:border-violet-400/60',
-    stampBg: 'bg-violet-500/10 dark:bg-violet-400/10',
-  },
-  Inovacao: {
-    accentText: 'text-cyan-700 dark:text-cyan-400',
-    stampRing: 'border-cyan-500/70 dark:border-cyan-400/60',
-    stampBg: 'bg-cyan-500/10 dark:bg-cyan-400/10',
-  },
-  Simposios: {
-    accentText: 'text-indigo-700 dark:text-indigo-400',
-    stampRing: 'border-indigo-500/70 dark:border-indigo-400/60',
-    stampBg: 'bg-indigo-500/10 dark:bg-indigo-400/10',
-  },
-};
+  return `${threshold}`;
+}
 
 export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = ({
   user,
@@ -102,7 +67,7 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
   onNavigateEventos,
   compactLayout = false,
 }) => {
-  const [activeTab, setActiveTab] = useState<HubTab>('passaporte');
+  const [activeTab, setActiveTab] = useState<HubTab>('selos');
   const [draftRatings, setDraftRatings] = useState<Record<number, number>>({});
   const [draftComments, setDraftComments] = useState<Record<number, string>>({});
   const [draftCheckIn, setDraftCheckIn] = useState<Record<number, boolean>>({});
@@ -115,7 +80,10 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
     () => gamification.badgeFamilies.reduce((acc, f) => acc + f.unlockedRank, 0),
     [gamification.badgeFamilies]
   );
-  const totalPossibleRanks = gamification.badgeFamilies.length * 8;
+  const totalPossibleRanks = useMemo(
+    () => gamification.badgeFamilies.reduce((acc, f) => acc + f.ranks.length, 0),
+    [gamification.badgeFamilies]
+  );
   const activeCardFamilyIds = useMemo(
     () =>
       gamification.cardBadgeSlots
@@ -124,7 +92,7 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
     [gamification.cardBadgeSlots]
   );
 
-  // Build eligible events for Check-in & Feedback (present attendance, approved certificate, or concluded registered event)
+  // Build eligible events for Check-in & Feedback (present attendance or approved certificate)
   const eligibleFeedbackEvents = useMemo(() => {
     const map = new Map<
       number,
@@ -222,34 +190,7 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
     }
   };
 
-  const handleDownloadPassportCertificate = () => {
-    if (!gamification.passport.isJourneyComplete) return;
-    const codeSuffix = String(user.id_usuario).padStart(4, '0');
-    const passportCert: Certificado = {
-      id_certificado: 90000 + user.id_usuario,
-      id_frequencia: 0,
-      id_usuario: user.id_usuario,
-      participante_nome: user.nome,
-      participante_matricula: user.matricula || undefined,
-      evento_titulo: 'Jornada Acadêmica Completa IFCE Iventus (Passaporte 6 Eixos)',
-      atividade_titulo: 'Ensino, Pesquisa, Extensão, Workshops, Inovação e Simpósios',
-      organizador_nome: 'Diretoria de Ensino, Pesquisa e Extensão — IFCE',
-      carga_horaria: Math.max(20, gamification.passport.totalHoras),
-      data_evento: new Date().toLocaleDateString('pt-BR'),
-      codigo_validacao: `IFCE-PASS-${new Date().getFullYear()}-${codeSuffix}`,
-      data_emissao: new Date().toISOString(),
-      status_aprovacao: 'APROVADO',
-    };
-    gerarCertificadoPDF(passportCert);
-    confetti({ particleCount: 70, spread: 75 });
-  };
-
   const tabs: Array<{ id: HubTab; label: string; badge?: string }> = [
-    {
-      id: 'passaporte',
-      label: 'Passaporte Acadêmico',
-      badge: `${gamification.passport.completedCount}/${gamification.passport.totalCount}`,
-    },
     {
       id: 'selos',
       label: 'Galeria de Selos',
@@ -264,37 +205,37 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
 
   return (
     <section
-      aria-label="Arsenal de Gamificação Acadêmica"
-      className="bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card shadow-xl shadow-slate-900/[0.04] dark:shadow-black/35 overflow-hidden transition-all duration-300"
+      aria-label="Galeria de Selos e Engajamento Acadêmico"
+      className="bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-300/90 dark:border-white/10 iv-zenith-card shadow-lg shadow-slate-900/[0.04] dark:shadow-black/35 overflow-hidden transition-all duration-300"
     >
       {/* Top Header & Clean Tab Strip */}
-      <div className="px-4 sm:px-6 pt-4 pb-0 border-b border-slate-200/80 dark:border-white/10">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/12 dark:bg-emerald-400/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+      <div className="px-4 sm:px-5 pt-3.5 pb-0 border-b border-slate-200 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-400/12 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Target className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50 tracking-tight">
-                Passaporte Acadêmico &amp; Engajamento
+            <div className="min-w-0">
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50 tracking-tight truncate">
+                Galeria de Selos &amp; Engajamento
               </h2>
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-                Acompanhe seus 6 eixos formativos, evolução de selos e feedback premiado.
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 truncate">
+                Evolua seus selos acadêmicos, destaque 5 na carta e ganhe XP com avaliações.
               </p>
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-200 font-mono tabular-nums self-start sm:self-auto whitespace-nowrap">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-300/80 dark:border-white/10 text-[11px] font-bold text-slate-800 dark:text-slate-200 font-mono tabular-nums self-start sm:self-auto whitespace-nowrap">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>
-              {gamification.horasComplementares}h acumuladas · {gamification.passport.completedCount}/{gamification.passport.totalCount} eixos
+              {gamification.horasComplementares}h acumuladas · {unlockedRanksTotal}/{totalPossibleRanks} selos
             </span>
           </div>
         </div>
 
         <div
           role="tablist"
-          aria-label="Módulos de gamificação acadêmica"
+          aria-label="Módulos de engajamento acadêmico"
           className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar -mb-px"
         >
           {tabs.map((tab) => {
@@ -306,10 +247,10 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                 type="button"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative px-3 sm:px-4 py-2.5 text-xs font-bold whitespace-nowrap transition-all duration-200 cursor-pointer flex items-center gap-2 shrink-0 ${
+                className={`relative px-3 sm:px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-all duration-200 cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   active
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'text-emerald-800 dark:text-emerald-400'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -317,15 +258,15 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                   <span
                     className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums ${
                       active
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-300/80 dark:border-transparent'
+                        : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                     }`}
                   >
                     {tab.badge}
                   </span>
                 )}
                 {active && (
-                  <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-full" />
+                  <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-emerald-700 dark:bg-emerald-400 rounded-full" />
                 )}
               </button>
             );
@@ -333,34 +274,41 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
         </div>
       </div>
 
-      {/* TAB 2: Galeria de Selos (Ranks I - VIII inspirados na imagem de referência) */}
+      {/* TAB 1: Galeria de Selos (Ultra-Compacta, 5 Famílias x 5 Ranks I-V) */}
       {activeTab === 'selos' && (
-        <div className="p-4 sm:p-6 space-y-4 animate-fade-in">
-          {/* Control Strip: 5 Active Card Slots Summary & Customizer */}
-          <div className="rounded-2xl bg-slate-900 dark:bg-[#0b0e14] border border-slate-800 dark:border-white/10 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-slate-100">
+        <div className="p-3 sm:p-3.5 space-y-2 animate-fade-in">
+          {/* Compact Control Strip */}
+          <div className="rounded-xl bg-slate-100 dark:bg-slate-950/75 border border-slate-300 dark:border-white/10 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-white">
-                Progressão de Selos (Rank I ao VIII) &amp; Destaques da Carta
+              <p className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white">
+                Progressão de Selos (Ranks I–V)
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[10.5px] text-slate-700 dark:text-slate-400 truncate">
                 {gamification.hasCustomCardBadges
-                  ? 'Você definiu seus 5 selos na carta. Cada slot só muda quando o selo evolui de Rank ou quando você trocar.'
-                  : 'Modo automático ativo: cada novo selo ou evolução aparece na carta até você escolher seus 5 fixos.'}
+                  ? '5 selos fixos selecionados na carta; cada slot sobe de rank automaticamente.'
+                  : 'Modo automático ativo: seus 5 selos aparecem na carta acadêmica.'}
               </p>
             </div>
             {onUpdateCardBadges && (
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer shrink-0 whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Escolher 5 selos da carta</span>
+                <SlidersHorizontal className="w-3 h-3" />
+                <span>Personalizar carta</span>
               </button>
             )}
           </div>
 
-          <div className="space-y-3.5">
+          {/* Ultra-Compact Horizontal Strip Grid */}
+          <div
+            className={
+              compactLayout
+                ? 'grid grid-cols-1 gap-1.5'
+                : 'grid grid-cols-1 xl:grid-cols-2 gap-2'
+            }
+          >
             {gamification.badgeFamilies.map((family) => {
               const isOnCard = activeCardFamilyIds.includes(family.id);
               const currentRankRoman =
@@ -386,109 +334,108 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
               return (
                 <div
                   key={family.id}
-                  className="rounded-2xl bg-[#11151d] border border-slate-800/95 dark:border-white/10 p-3.5 sm:p-4 text-slate-100 shadow-lg"
+                  className="rounded-xl bg-slate-50 dark:bg-[#11151d] border border-slate-300 dark:border-white/10 p-2 shadow-xs space-y-1.5"
                 >
-                  {/* Row Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <h3 className="font-display text-xs sm:text-[13px] font-extrabold tracking-wider uppercase text-white">
-                        {family.name}
-                      </h3>
-                      <span className="text-[11px] text-slate-400 truncate">
-                        ·{' '}
-                        {currentRankRoman
-                          ? `Rank ${currentRankRoman} (${family.currentValue} ${family.unitLabel})`
-                          : `${family.currentValue} ${family.unitLabel}`}
-                        {family.nextTarget
-                          ? ` · Próx: ${family.nextTarget.toLocaleString('pt-BR')}`
-                          : ' · Rank Máximo'}
-                      </span>
+                  {/* Compact Card Header with Single Emblem */}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <RankBadgeEmblem
+                        shape={family.shape}
+                        emblemType={family.emblemType}
+                        rank={Math.max(1, family.unlockedRank)}
+                        unlocked={family.unlockedRank > 0}
+                        size="xxs"
+                      />
+                      <div className="min-w-0 flex items-baseline gap-1.5">
+                        <h3 className="font-display text-[11px] font-extrabold tracking-wider uppercase text-slate-900 dark:text-white shrink-0">
+                          {family.name}
+                        </h3>
+                        <span className="text-[10.5px] font-medium text-slate-700 dark:text-slate-300 truncate">
+                          · {currentRankRoman ? `Rk ${currentRankRoman}` : 'Inicial'} (
+                          {family.currentValue} {family.unitLabel}
+                          {family.nextTarget
+                            ? ` / ${family.nextTarget.toLocaleString('pt-BR')}`
+                            : ' · Máx'}
+                          )
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {onUpdateCardBadges && (
                         <button
                           type="button"
                           onClick={handleQuickCardToggle}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border flex items-center gap-1 transition-colors cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                             isOnCard
-                              ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/25'
-                              : 'bg-white/5 border-white/15 text-slate-300 hover:bg-white/10 hover:text-white'
+                              ? 'bg-emerald-100 dark:bg-emerald-500/15 border-emerald-500 dark:border-emerald-400/50 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-200/70'
+                              : 'bg-white dark:bg-white/5 border-slate-300 dark:border-white/15 text-slate-800 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10'
                           }`}
                         >
-                          {isOnCard && <Check className="w-3 h-3" />}
-                          <span>{isOnCard ? 'Na carta' : 'Colocar na carta'}</span>
+                          {isOnCard && <Check className="w-2.5 h-2.5" />}
+                          <span>{isOnCard ? 'Na carta' : '+ Carta'}</span>
                         </button>
                       )}
-                      <span className="font-mono text-xs font-bold tabular-nums text-slate-300">
-                        {family.unlockedRank} de 8
+                      <span className="font-mono text-[10.5px] font-bold tabular-nums text-slate-800 dark:text-slate-300">
+                        {family.unlockedRank}/{family.ranks.length}
                       </span>
                     </div>
                   </div>
 
-                  {/* 8-Rank Horizontal Progression Track (matching reference image) */}
-                  <div className="overflow-x-auto pb-1">
-                    <div className="relative grid grid-cols-8 gap-2 min-w-[580px]">
-                      {/* Horizontal Connecting Line across tiles */}
-                      <div
-                        aria-hidden="true"
-                        className="absolute left-[6%] right-[6%] top-[48px] h-[2px] bg-white/10 pointer-events-none"
-                      />
+                  {/* Slim Progress Line */}
+                  <div className="w-full h-1 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-500"
+                      style={{
+                        width: `${Math.max(family.unlockedRank > 0 ? 8 : 0, family.progressToNextPercent)}%`,
+                      }}
+                    />
+                  </div>
 
-                      {family.ranks.map((tier) => {
-                        const isHighestCurrent = tier.rank === family.unlockedRank;
-                        return (
-                          <div
-                            key={tier.rank}
-                            title={`${family.title} · Rank ${tier.roman} — ${tier.requirementLabel}`}
-                            className="relative flex flex-col items-center z-10"
-                          >
+                  {/* 5-Rank Compact Pill-Free Strip */}
+                  <div className="grid grid-cols-5 gap-1">
+                    {family.ranks.map((tier) => {
+                      const isHighestCurrent = tier.rank === family.unlockedRank;
+                      return (
+                        <div
+                          key={tier.rank}
+                          title={`${family.title} · Rank ${tier.roman} — ${tier.requirementLabel}`}
+                          className={`rounded-md border px-1.5 py-1 flex items-center justify-between gap-1 transition-colors ${
+                            tier.unlocked
+                              ? isHighestCurrent
+                                ? 'bg-emerald-50 dark:bg-[#1a3352] border-emerald-600 dark:border-sky-400/60'
+                                : 'bg-white dark:bg-[#15253a] border-slate-300 dark:border-sky-400/30'
+                              : 'bg-slate-200/65 dark:bg-[#171b24] border-slate-300/80 dark:border-white/10'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1 min-w-0">
                             <span
-                              className={`text-[10px] font-bold mb-1.5 tracking-tight ${
-                                tier.unlocked ? 'text-slate-100' : 'text-slate-500'
-                              }`}
-                            >
-                              Rank {tier.roman}
-                            </span>
-
-                            <div
-                              className={`relative w-full aspect-square max-w-[74px] rounded-xl border flex items-center justify-center p-1.5 transition-all duration-300 ${
+                              className={`text-[9.5px] font-extrabold leading-none ${
                                 tier.unlocked
-                                  ? isHighestCurrent
-                                    ? 'bg-gradient-to-b from-[#1a3352] to-[#101e31] border-sky-400/55 shadow-[0_6px_18px_rgba(56,189,248,0.2)]'
-                                    : 'bg-gradient-to-b from-[#15253a] to-[#0d1726] border-sky-400/25 shadow-sm'
-                                  : 'bg-[#171b24] border-white/[0.07]'
+                                  ? 'text-slate-900 dark:text-slate-100'
+                                  : 'text-slate-600 dark:text-slate-400'
                               }`}
                             >
-                              <RankBadgeEmblem
-                                shape={family.shape}
-                                emblemType={family.emblemType}
-                                rank={tier.rank}
-                                unlocked={tier.unlocked}
-                                size="sm"
-                              />
-
-                              {!tier.unlocked && (
-                                <span
-                                  aria-label="Bloqueado"
-                                  className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-[#0c0f15] border border-white/15 flex items-center justify-center"
-                                >
-                                  <Lock className="w-2.5 h-2.5 text-slate-400" />
-                                </span>
-                              )}
-                            </div>
-
-                            <span
-                              className={`text-[9px] font-mono tabular-nums mt-1 text-center truncate max-w-full ${
-                                tier.unlocked ? 'text-emerald-300/90 font-semibold' : 'text-slate-500'
-                              }`}
-                            >
-                              {tier.requirementLabel}
+                              {tier.roman}
                             </span>
+                            {tier.unlocked ? (
+                              <Check className="w-2.5 h-2.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                            ) : (
+                              <Lock className="w-2.5 h-2.5 text-slate-500 dark:text-slate-500 shrink-0" />
+                            )}
                           </div>
-                        );
-                      })}
-                    </div>
+                          <span
+                            className={`text-[9px] font-mono tabular-nums leading-none truncate ${
+                              tier.unlocked
+                                ? 'text-emerald-800 dark:text-emerald-300 font-bold'
+                                : 'text-slate-700 dark:text-slate-400'
+                            }`}
+                          >
+                            {formatCompactThreshold(family.unitLabel, tier.threshold)}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -497,41 +444,56 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
         </div>
       )}
 
-      {/* TAB 3: Check-in Interativo & Feedback Premiado */}
+      {/* TAB 2: Check-in Interativo & Feedback Premiado */}
       {activeTab === 'feedback' && (
-        <div className="p-5 sm:p-6 space-y-4 animate-fade-in">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+        <div className="p-4 sm:p-5 space-y-4 animate-fade-in">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/10">
             <div>
               <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                Avalie eventos concluídos e ganhe <span className="text-emerald-600 dark:text-emerald-400 font-mono">+{XP_PER_FEEDBACK} XP</span> por avaliação
+                Avalie eventos concluídos e ganhe{' '}
+                <span className="text-emerald-700 dark:text-emerald-400 font-mono">
+                  +{XP_PER_FEEDBACK} XP
+                </span>{' '}
+                por avaliação
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Sua avaliação confirma o check-in acadêmico, soma XP no seu perfil e desbloqueia selos de feedback.
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                Sua avaliação confirma o check-in acadêmico, soma XP no seu perfil e desbloqueia
+                selos de feedback.
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums self-start sm:self-auto whitespace-nowrap">
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/25 text-[11px] font-mono font-bold text-emerald-900 dark:text-emerald-300 tabular-nums self-start sm:self-auto whitespace-nowrap">
               {gamification.feedbackCount} enviada(s) · +{gamification.xpFromFeedback} XP
             </span>
           </div>
 
           {localError && (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300">
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 text-xs font-semibold text-red-800 dark:text-red-300">
               {localError}
             </div>
           )}
 
           {eligibleFeedbackEvents.length === 0 ? (
-            <div className="py-8 text-center rounded-xl border border-dashed border-slate-300/90 dark:border-white/15">
-              <Star className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+            <div className="py-7 px-4 text-center rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/70 dark:bg-transparent">
+              <Star className="w-7 h-7 text-slate-500 dark:text-slate-600 mx-auto mb-2" />
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                 Nenhum evento concluído disponível para avaliação ainda
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                Assim que tiver presença confirmada ou certificado emitido em um evento, ele aparecerá aqui para você avaliar e ganhar +{XP_PER_FEEDBACK} XP.
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                Assim que tiver presença confirmada ou certificado emitido em um evento, ele
+                aparecerá aqui para você avaliar e ganhar +{XP_PER_FEEDBACK} XP.
               </p>
+              {onNavigateEventos && (
+                <button
+                  type="button"
+                  onClick={onNavigateEventos}
+                  className="mt-3 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  Explorar eventos abertos →
+                </button>
+              )}
             </div>
           ) : (
-            <div className="divide-y divide-slate-200/80 dark:divide-white/10">
+            <div className="divide-y divide-slate-200 dark:divide-white/10">
               {eligibleFeedbackEvents.map((ev) => {
                 const existing = userFeedbackMap.get(ev.eventoId);
                 const isEditing = !existing || editingFeedbackId === ev.eventoId;
@@ -542,25 +504,25 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                 const isSubmitting = submittingId === ev.eventoId;
 
                 return (
-                  <div key={ev.eventoId} className="py-4 first:pt-1 last:pb-1 space-y-3">
+                  <div key={ev.eventoId} className="py-3.5 first:pt-1 last:pb-1 space-y-2.5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
                             {ev.titulo}
                           </h4>
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-[10px] font-bold text-slate-800 dark:text-slate-300">
                             {ev.categoria}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                           {ev.dataLabel} · {ev.reasonLabel}
                         </p>
                       </div>
 
                       {existing && !isEditing && (
                         <div className="flex items-center gap-2.5 shrink-0">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-[11px] font-bold text-emerald-900 dark:text-emerald-300">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>+{XP_PER_FEEDBACK} XP creditado</span>
                           </span>
@@ -574,7 +536,7 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                                 [ev.eventoId]: existing.comentario || '',
                               }));
                             }}
-                            className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                            className="text-xs font-semibold text-slate-700 dark:text-slate-300 hover:underline cursor-pointer"
                           >
                             Editar
                           </button>
@@ -583,30 +545,33 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                     </div>
 
                     {existing && !isEditing ? (
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
-                        <div className="flex items-center gap-0.5" aria-label={`Nota ${existing.nota} de 5`}>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700 dark:text-slate-300">
+                        <div
+                          className="flex items-center gap-0.5"
+                          aria-label={`Nota ${existing.nota} de 5`}
+                        >
                           {[1, 2, 3, 4, 5].map((star) => (
                             <Star
                               key={star}
                               className={`w-4 h-4 ${
                                 star <= existing.nota
-                                  ? 'text-amber-400 fill-amber-400'
+                                  ? 'text-amber-500 fill-amber-400'
                                   : 'text-slate-300 dark:text-slate-700'
                               }`}
                             />
                           ))}
                         </div>
                         {existing.comentario && (
-                          <span className="italic text-slate-500 dark:text-slate-400">
+                          <span className="italic text-slate-700 dark:text-slate-400">
                             “{existing.comentario}”
                           </span>
                         )}
                       </div>
                     ) : (
-                      <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/45 border border-slate-200/75 dark:border-white/10 space-y-3">
+                      <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/45 border border-slate-300/80 dark:border-white/10 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                            <span className="text-[11px] font-bold text-slate-800 dark:text-slate-300">
                               Sua nota:
                             </span>
                             <div className="flex items-center gap-1">
@@ -623,8 +588,8 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                                   <Star
                                     className={`w-5 h-5 ${
                                       star <= currentRating
-                                        ? 'text-amber-400 fill-amber-400'
-                                        : 'text-slate-300 dark:text-slate-600'
+                                        ? 'text-amber-500 fill-amber-400'
+                                        : 'text-slate-400 dark:text-slate-600'
                                     }`}
                                   />
                                 </button>
@@ -632,7 +597,7 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                             </div>
                           </div>
 
-                          <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                          <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-800 dark:text-slate-300 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={currentCheckIn}
@@ -642,7 +607,7 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                                   [ev.eventoId]: e.target.checked,
                                 }))
                               }
-                              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                              className="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500"
                             />
                             <span>Check-in acadêmico confirmado</span>
                           </label>
@@ -660,14 +625,14 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                             }
                             placeholder="Comentário rápido sobre palestrantes, organização ou conteúdo (opcional)..."
                             maxLength={500}
-                            className="flex-1 px-3 py-2 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500"
+                            className="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-600"
                           />
                           <div className="flex items-center gap-2 shrink-0">
                             {existing && (
                               <button
                                 type="button"
                                 onClick={() => setEditingFeedbackId(null)}
-                                className="px-3 py-2 rounded-xl bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                                className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                               >
                                 Cancelar
                               </button>
@@ -676,7 +641,7 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
                               type="button"
                               disabled={isSubmitting || !onSubmitFeedback}
                               onClick={() => handleFeedbackSubmit(ev.eventoId)}
-                              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap disabled:opacity-60"
+                              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap disabled:opacity-60"
                             >
                               {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                               <span>
@@ -697,143 +662,6 @@ export const AcademicGamificationHub: React.FC<AcademicGamificationHubProps> = (
         </div>
       )}
 
-      {/* TAB 1: Passaporte Acadêmico de 6 Eixos */}
-      {activeTab === 'passaporte' && (
-        <div className="p-4 sm:p-5 space-y-4 animate-fade-in">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-white/10">
-            <div>
-              <h3 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
-                Passaporte dos 6 Eixos Acadêmicos
-              </h3>
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Conclua ao menos 1 evento em cada um dos 6 eixos temáticos para liberar o Certificado de Participação Integral.
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
-              {onNavigateEventos && !gamification.passport.isJourneyComplete && (
-                <button
-                  type="button"
-                  onClick={onNavigateEventos}
-                  className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
-                >
-                  Explorar eventos →
-                </button>
-              )}
-              <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300 tabular-nums whitespace-nowrap">
-                {gamification.passport.completedCount}/{gamification.passport.totalCount} Carimbos
-              </span>
-            </div>
-          </div>
-
-          <div
-            className={
-              compactLayout
-                ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5'
-                : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3'
-            }
-          >
-            {gamification.passport.stamps.map((stamp) => {
-              const style = PASSPORT_AXIS_STYLES[stamp.axis];
-              return (
-                <div
-                  key={stamp.axis}
-                  className={`relative p-3 rounded-xl border transition-all duration-300 flex flex-col justify-between min-h-[116px] ${
-                    stamp.stamped
-                      ? `${style.stampBg} ${style.stampRing} shadow-xs`
-                      : 'border-dashed border-slate-300/90 dark:border-white/15 bg-slate-50/50 dark:bg-slate-800/30'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p
-                        className={`text-[11px] font-extrabold uppercase tracking-wide truncate ${
-                          stamp.stamped ? style.accentText : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {stamp.title}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                        {stamp.subtitle}
-                      </p>
-                    </div>
-
-                    <div
-                      className={`w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 transition-transform duration-300 ${
-                        stamp.stamped
-                          ? `${style.stampRing} ${style.accentText} -rotate-12 bg-white/80 dark:bg-slate-900/80 shadow-xs`
-                          : 'border-dashed border-slate-300 dark:border-slate-700 text-slate-300 dark:text-slate-600'
-                      }`}
-                    >
-                      <Stamp className="w-4 h-4" />
-                    </div>
-                  </div>
-
-                  {stamp.stamped ? (
-                    <div className="pt-2 mt-2 border-t border-slate-200/70 dark:border-white/10 space-y-0.5">
-                      <p className="text-[11px] font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
-                        {stamp.eventTitle}
-                      </p>
-                      <p className="text-[10px] font-mono text-slate-600 dark:text-slate-300 tabular-nums">
-                        {stamp.stampedAt} · {stamp.horas}h
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="pt-2 mt-2 border-t border-dashed border-slate-200/80 dark:border-white/10">
-                      <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 line-clamp-2">
-                        Pendente · Participe de um evento de {stamp.label}.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-              gamification.passport.isJourneyComplete
-                ? 'bg-emerald-50/90 dark:bg-emerald-950/45 border-emerald-400/60 dark:border-emerald-600/60'
-                : 'bg-slate-50/80 dark:bg-slate-800/45 border-slate-200/80 dark:border-white/10'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  gamification.passport.isJourneyComplete
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                <Award className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  {gamification.passport.isJourneyComplete
-                    ? 'Passaporte Completo! Certificado de Participação Integral Desbloqueado'
-                    : `Complete os ${gamification.passport.totalCount - gamification.passport.completedCount} eixo(s) restante(s) para desbloquear o Certificado Integral`}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Documento oficial com chave de autenticidade IFCE e carga horária consolidada de {gamification.passport.totalHoras}h.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!gamification.passport.isJourneyComplete}
-              onClick={handleDownloadPassportCertificate}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shrink-0 whitespace-nowrap ${
-                gamification.passport.isJourneyComplete
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md hover:-translate-y-0.5 cursor-pointer'
-                  : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
-              }`}
-            >
-              <Download className="w-4 h-4" />
-              <span>Emitir Certificado Integral (PDF)</span>
-            </button>
-          </div>
-        </div>
-      )}
       {onUpdateCardBadges && (
         <CardBadgePickerModal
           isOpen={pickerOpen}

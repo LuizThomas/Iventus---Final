@@ -162,7 +162,7 @@ function buildFriendlyAssistantFallbackNotice(
   };
 }
 
-function renderFormattedText(content: string): React.ReactNode {
+function renderFormattedText(content: string, isUser = false): React.ReactNode {
   const lines = content.split('\n');
   return lines.map((line, lineIdx) => {
     const parts = line.split(/(\*\*[^*]+\*\*)/g);
@@ -171,7 +171,12 @@ function renderFormattedText(content: string): React.ReactNode {
         {parts.map((part, partIdx) => {
           if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
             return (
-              <strong key={`pt-${partIdx}`} className="font-semibold text-white">
+              <strong
+                key={`pt-${partIdx}`}
+                className={
+                  isUser ? 'font-semibold text-white' : 'font-semibold text-slate-950 dark:text-white'
+                }
+              >
                 {part.slice(2, -2)}
               </strong>
             );
@@ -211,7 +216,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
     timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     content: canCreateEvents
       ? `Olá, ${firstName}! Sou o **Edu** — *Conectando você à Educação*, seu assistente acadêmico e copiloto no IFCE Iventus. Posso criar eventos completos pelo chat, gerar capas personalizadas em PNG, redigir descrições e abrir sua frequência.`
-      : `Olá, ${firstName}! Sou o **Edu** — *Conectando você à Educação*, seu assistente acadêmico no IFCE Iventus. Posso acompanhar os 6 eixos do seu Passaporte Acadêmico, calcular horas complementares, localizar certificados e inscrever você em eventos.`,
+      : `Olá, ${firstName}! Sou o **Edu** — *Conectando você à Educação*, seu assistente acadêmico no IFCE Iventus. Posso acompanhar suas horas complementares, consultar seus selos de conquista, localizar certificados e inscrever você em eventos.`,
   });
 
   const [isOpen, setIsOpen] = useState(false);
@@ -302,7 +307,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
           'Abrir feedbacks recebidos',
         ]
       : [
-          'Status do meu passaporte',
+          'Meus selos e progresso',
           'Quantas horas faltam?',
           'Quais eventos posso me inscrever?',
           'Ver meus certificados',
@@ -315,66 +320,74 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
           subtitle: 'Fluxo guiado em 6 passos com capa e publicação direta.',
           prompt: 'Criar um novo evento',
           icon: Wand2,
-          accentBorder: 'hover:border-emerald-400/45',
-          iconTint: 'text-emerald-400 bg-emerald-500/15 border-emerald-400/25',
+          accentBorder: 'hover:border-emerald-500/60 dark:hover:border-emerald-400/45',
+          iconTint:
+            'text-emerald-700 bg-emerald-100 border-emerald-300 dark:text-emerald-400 dark:bg-emerald-500/15 dark:border-emerald-400/25',
         },
         {
           title: 'Gerar Capa em PNG',
           subtitle: 'Banners exclusivos personalizados para o formato do evento.',
           prompt: 'Gerar capa para Oficina de Inteligência Artificial',
           icon: ImageIcon,
-          accentBorder: 'hover:border-sky-400/45',
-          iconTint: 'text-sky-400 bg-sky-500/15 border-sky-400/25',
+          accentBorder: 'hover:border-sky-500/60 dark:hover:border-sky-400/45',
+          iconTint:
+            'text-sky-700 bg-sky-100 border-sky-300 dark:text-sky-400 dark:bg-sky-500/15 dark:border-sky-400/25',
         },
         {
           title: 'Descrição & Cronograma',
           subtitle: 'Textos de divulgação e programação por horários prontos.',
           prompt: 'Gerar descrição persuasiva para Minicurso de Inovação',
           icon: FileText,
-          accentBorder: 'hover:border-violet-400/45',
-          iconTint: 'text-violet-400 bg-violet-500/15 border-violet-400/25',
+          accentBorder: 'hover:border-violet-500/60 dark:hover:border-violet-400/45',
+          iconTint:
+            'text-violet-700 bg-violet-100 border-violet-300 dark:text-violet-400 dark:bg-violet-500/15 dark:border-violet-400/25',
         },
         {
           title: 'Frequência & Inscritos',
           subtitle: 'Acesse a lista de participantes, presença e feedbacks.',
           prompt: 'Abrir frequência dos meus eventos',
           icon: ClipboardCheck,
-          accentBorder: 'hover:border-amber-400/45',
-          iconTint: 'text-amber-400 bg-amber-500/15 border-amber-400/25',
+          accentBorder: 'hover:border-amber-500/60 dark:hover:border-amber-400/45',
+          iconTint:
+            'text-amber-700 bg-amber-100 border-amber-300 dark:text-amber-400 dark:bg-amber-500/15 dark:border-amber-400/25',
         },
       ]
     : [
         {
-          title: 'Passaporte 6 Eixos',
-          subtitle: 'Veja seus carimbos em Ensino, Pesquisa, Extensão, Workshops, Inovação e Simpósios.',
-          prompt: 'Status do meu passaporte',
+          title: 'Selos & Conquistas',
+          subtitle: 'Veja seus selos acadêmicos desbloqueados, divisão atual e evolução.',
+          prompt: 'Meus selos e progresso',
           icon: Compass,
-          accentBorder: 'hover:border-emerald-400/45',
-          iconTint: 'text-emerald-400 bg-emerald-500/15 border-emerald-400/25',
+          accentBorder: 'hover:border-emerald-500/60 dark:hover:border-emerald-400/45',
+          iconTint:
+            'text-emerald-700 bg-emerald-100 border-emerald-300 dark:text-emerald-400 dark:bg-emerald-500/15 dark:border-emerald-400/25',
         },
         {
           title: 'Meus Certificados',
           subtitle: 'Consulte certificados emitidos e baixe seus PDFs com código oficial.',
           prompt: 'Ver meus certificados',
           icon: Award,
-          accentBorder: 'hover:border-sky-400/45',
-          iconTint: 'text-sky-400 bg-sky-500/15 border-sky-400/25',
+          accentBorder: 'hover:border-sky-500/60 dark:hover:border-sky-400/45',
+          iconTint:
+            'text-sky-700 bg-sky-100 border-sky-300 dark:text-sky-400 dark:bg-sky-500/15 dark:border-sky-400/25',
         },
         {
           title: 'Horas Complementares',
           subtitle: 'Calcule sua carga horária validada e descubra oportunidades abertas.',
           prompt: 'Quantas horas faltam?',
           icon: Sparkles,
-          accentBorder: 'hover:border-violet-400/45',
-          iconTint: 'text-violet-400 bg-violet-500/15 border-violet-400/25',
+          accentBorder: 'hover:border-violet-500/60 dark:hover:border-violet-400/45',
+          iconTint:
+            'text-violet-700 bg-violet-100 border-violet-300 dark:text-violet-400 dark:bg-violet-500/15 dark:border-violet-400/25',
         },
         {
           title: 'Eventos Abertos',
           subtitle: 'Explore atividades publicadas e inscreva-se em 1 clique.',
           prompt: 'Quais eventos posso me inscrever?',
           icon: CalendarPlus,
-          accentBorder: 'hover:border-amber-400/45',
-          iconTint: 'text-amber-400 bg-amber-500/15 border-amber-400/25',
+          accentBorder: 'hover:border-amber-500/60 dark:hover:border-amber-400/45',
+          iconTint:
+            'text-amber-700 bg-amber-100 border-amber-300 dark:text-amber-400 dark:bg-amber-500/15 dark:border-amber-400/25',
         },
       ];
 
@@ -970,16 +983,16 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
   const renderCompactHeaderAvatar = (showPortrait: boolean) => {
     if (!showPortrait || avatarImgFailed) {
       return (
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-700 border border-emerald-400/40 flex items-center justify-center shrink-0 shadow-sm transition-all duration-300">
+        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-700 border border-emerald-500/50 dark:border-emerald-400/40 flex items-center justify-center shrink-0 shadow-sm transition-all duration-300">
           {faceIconFailed ? (
-            <JarvisLogoMark className="w-6 h-6" />
+            <JarvisLogoMark className="w-5 h-5 sm:w-6 sm:h-6" />
           ) : (
             <img
               src={JARVIS_FACE_ICON}
               alt="Edu"
               referrerPolicy="no-referrer"
               onError={() => setFaceIconFailed(true)}
-              className="w-6 h-6 object-contain"
+              className="w-5 h-5 sm:w-6 sm:h-6 object-contain"
             />
           )}
         </div>
@@ -987,7 +1000,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
     }
 
     return (
-      <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900 border border-emerald-400/35 overflow-hidden shrink-0 shadow-sm transition-all duration-300">
+      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-b from-slate-200 to-slate-300 dark:from-slate-800 dark:to-slate-900 border border-emerald-500/45 dark:border-emerald-400/35 overflow-hidden shrink-0 shadow-sm transition-all duration-300">
         <img
           src={JARVIS_FULLBODY_AVATAR}
           alt="Avatar Edu"
@@ -1004,22 +1017,22 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
       <>
         {/* Copilot Persuasive Copy / Schedule Card */}
         {msg.copilotCopy && (
-          <div className="w-full max-w-full sm:max-w-[96%] rounded-2xl border border-white/10 bg-slate-950/70 backdrop-blur-xl p-3.5 sm:p-4 shadow-lg space-y-3 text-slate-100">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
-                <FileText className="w-3.5 h-3.5" />
+          <div className="w-full max-w-full rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950/75 backdrop-blur-xl p-3 sm:p-4 shadow-sm dark:shadow-lg space-y-3 text-slate-900 dark:text-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                <FileText className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {msg.copilotCopy.kind === 'SCHEDULE'
                     ? 'Cronograma Sugerido'
                     : 'Descrição Persuasiva'}
                 </span>
               </span>
-              <span className="text-[11px] text-slate-400 truncate">
+              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 truncate">
                 {msg.copilotCopy.tipoEvento}
               </span>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-white/10 bg-slate-900/80 text-xs leading-relaxed whitespace-pre-line max-h-56 overflow-y-auto iv-chat-scroll text-slate-200">
+            <div className="p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900/80 text-xs leading-relaxed whitespace-pre-line max-h-56 overflow-y-auto iv-chat-scroll text-slate-800 dark:text-slate-200 break-words">
               {msg.copilotCopy.text}
             </div>
 
@@ -1053,7 +1066,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                       descricao: msg.copilotCopy!.text,
                     })
                   }
-                  className="px-3.5 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>Usar em novo evento</span>
@@ -1065,8 +1078,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
 
         {/* Copilot Cover / Banner Generator Card */}
         {msg.copilotCover && (
-          <div className="w-full max-w-full sm:max-w-[96%] rounded-2xl border border-white/10 bg-slate-950/70 overflow-hidden shadow-lg text-slate-100">
-            <div className="relative h-36 sm:h-44 w-full bg-slate-950 overflow-hidden">
+          <div className="w-full max-w-full rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950/75 overflow-hidden shadow-sm dark:shadow-lg text-slate-900 dark:text-slate-100">
+            <div className="relative h-32 sm:h-40 w-full bg-slate-200 dark:bg-slate-950 overflow-hidden">
               <img
                 src={msg.copilotCover.bannerUrl}
                 alt={`Capa gerada para ${msg.copilotCover.title}`}
@@ -1074,12 +1087,12 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 className="w-full h-full object-cover"
               />
             </div>
-            <div className="p-3.5 sm:p-4 space-y-3">
+            <div className="p-3 sm:p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-white truncate">
+                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                   {msg.copilotCover.title}
                 </p>
-                <span className="text-[11px] font-mono text-sky-300 shrink-0 tabular-nums">
+                <span className="text-[11px] font-mono text-sky-700 dark:text-sky-300 font-semibold shrink-0 tabular-nums">
                   Estilo #{msg.copilotCover.variant + 1}
                 </span>
               </div>
@@ -1087,7 +1100,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCycleCopilotCover(msg.id)}
-                  className="px-3 py-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-100 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-slate-100 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Trocar estilo</span>
@@ -1097,7 +1110,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                   download={`capa-${msg.copilotCover.title
                     .toLowerCase()
                     .replace(/[^a-z0-9]+/g, '-')}.png`}
-                  className="px-3 py-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-100 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-slate-100 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Baixar PNG</span>
@@ -1113,7 +1126,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                         banner_url: msg.copilotCover!.bannerUrl,
                       })
                     }
-                    className="flex-1 px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0"
+                    className="flex-1 min-w-[140px] px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0"
                   >
                     <CalendarPlus className="w-3.5 h-3.5" />
                     <span>Usar em novo evento</span>
@@ -1126,50 +1139,50 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
 
         {/* Interactive Draft Preview Card for Event Creation Wizard Step 6 */}
         {msg.eventDraftPreview && (
-          <div className="w-full max-w-full sm:max-w-[96%] rounded-2xl border border-emerald-400/30 bg-slate-950/75 shadow-lg overflow-hidden text-slate-100">
-            <div className="relative h-32 w-full bg-slate-950 overflow-hidden">
+          <div className="w-full max-w-full rounded-2xl border border-emerald-400/60 dark:border-emerald-400/30 bg-white dark:bg-slate-950/75 shadow-sm dark:shadow-lg overflow-hidden text-slate-900 dark:text-slate-100">
+            <div className="relative h-28 sm:h-32 w-full bg-slate-900 overflow-hidden">
               <img
                 src={msg.eventDraftPreview.banner_url}
                 alt={msg.eventDraftPreview.titulo}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover opacity-95"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent" />
               <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-100">
-                <span className="text-emerald-300 font-semibold">
+                <span className="text-emerald-300 font-semibold truncate">
                   {msg.eventDraftPreview.tipo_evento}
                 </span>
-                <span className="font-mono text-slate-200 tabular-nums">
+                <span className="font-mono text-slate-200 tabular-nums shrink-0">
                   {msg.eventDraftPreview.carga_horaria}h · {msg.eventDraftPreview.modalidade}
                 </span>
               </div>
             </div>
 
-            <div className="p-4 space-y-2.5">
-              <h4 className="font-display text-sm font-bold text-white">
+            <div className="p-3.5 sm:p-4 space-y-2.5">
+              <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white break-words">
                 {msg.eventDraftPreview.titulo}
               </h4>
-              <div className="space-y-1.5 text-xs text-slate-300">
-                <p className="flex items-center gap-2">
-                  <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="tabular-nums">
+              <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                <p className="flex items-center gap-2 min-w-0">
+                  <Clock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <span className="tabular-nums truncate">
                     {msg.eventDraftPreview.data_formatada} · {msg.eventDraftPreview.horario_formatado}
                   </span>
                 </p>
-                <p className="flex items-center gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <p className="flex items-center gap-2 min-w-0">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   <span className="truncate">{msg.eventDraftPreview.local}</span>
                 </p>
-                <p className="flex items-start gap-2">
-                  <Tag className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span className="line-clamp-2 text-slate-400">
+                <p className="flex items-start gap-2 min-w-0">
+                  <Tag className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <span className="line-clamp-2 text-slate-600 dark:text-slate-400">
                     {msg.eventDraftPreview.descricao}
                   </span>
                 </p>
               </div>
 
               {msg.eventDraftPreview.submittedStatus ? (
-                <div className="pt-2.5 border-t border-white/10 text-xs font-semibold text-emerald-400">
+                <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {msg.eventDraftPreview.submittedStatus === 'CANCELLED'
                     ? 'Criação cancelada.'
                     : msg.eventDraftPreview.submittedStatus === 'PUBLICADO'
@@ -1177,14 +1190,14 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     : 'Salvo como rascunho'}
                 </div>
               ) : (
-                <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center gap-2">
+                <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     disabled={isPublishingDraft}
                     onClick={() =>
                       publishEventDraft(msg.id, msg.eventDraftPreview!, 'PUBLICADO')
                     }
-                    className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="flex-1 min-w-[130px] py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     {isPublishingDraft && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>Publicar evento</span>
@@ -1193,7 +1206,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     type="button"
                     disabled={isPublishingDraft}
                     onClick={() => handleCycleDraftCover(msg.id)}
-                    className="py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="py-2 px-3 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     title="Alternar estilo da capa"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -1205,7 +1218,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     onClick={() =>
                       publishEventDraft(msg.id, msg.eventDraftPreview!, 'RASCUNHO')
                     }
-                    className="py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="py-2 px-3 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     Rascunho
                   </button>
@@ -1227,7 +1240,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                         banner_url: msg.eventDraftPreview!.banner_url,
                       })
                     }
-                    className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/25 text-sky-200 text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="py-2 px-3 rounded-xl bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 border border-sky-300 dark:border-sky-400/25 text-sky-800 dark:text-sky-200 text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     Editar
                   </button>
@@ -1235,7 +1248,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     type="button"
                     disabled={isPublishingDraft}
                     onClick={() => cancelDraftCreation(msg.id)}
-                    className="py-2 px-2.5 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="py-2 px-2.5 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     Cancelar
                   </button>
@@ -1247,17 +1260,17 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
 
         {/* Quick Interactive Choice Buttons */}
         {msg.quickOptions && msg.quickOptions.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 max-w-full sm:max-w-[96%]">
+          <div className="flex flex-wrap gap-1.5 max-w-full">
             {msg.quickOptions.map((opt) => (
               <button
                 key={`${msg.id}-${opt}`}
                 type="button"
                 disabled={isSending || isPublishingDraft}
                 onClick={() => sendMessage(opt)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer disabled:opacity-50 text-left break-words max-w-full ${
                   opt.toLowerCase().includes('cancelar')
-                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 hover:bg-rose-500/25'
-                    : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/30'
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/25'
+                    : 'bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-400/30'
                 }`}
               >
                 {opt}
@@ -1268,7 +1281,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
 
         {/* Suggested Event Cards */}
         {msg.suggestedEvents && msg.suggestedEvents.length > 0 && (
-          <div className="w-full max-w-full sm:max-w-[96%] space-y-2 pt-0.5">
+          <div className="w-full max-w-full space-y-2 pt-0.5">
             {msg.suggestedEvents.map((ev) => {
               const alreadyEnrolled = subscribedEventIds.has(ev.id_evento);
               const evTheme = getEventTheme(ev);
@@ -1276,15 +1289,17 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
               return (
                 <div
                   key={`jrv-ev-${msg.id}-${ev.id_evento}`}
-                  className="p-3 rounded-xl border border-white/10 bg-slate-950/70 hover:border-emerald-400/40 text-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 transition-all duration-200"
+                  className="p-3 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950/75 hover:border-emerald-500 dark:hover:border-emerald-400/40 text-slate-900 dark:text-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 transition-all duration-200"
                 >
                   <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-slate-800/90 border border-white/10 flex items-center justify-center shrink-0 text-emerald-400">
+                    <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-slate-800/90 border border-emerald-300 dark:border-white/10 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-400">
                       <EvIcon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-white truncate">{ev.titulo}</p>
-                      <p className="text-[11px] text-slate-400 truncate tabular-nums">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        {ev.titulo}
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate tabular-nums">
                         {evTheme.shortLabel} · {ev.carga_horaria || 20}h ·{' '}
                         {ev.data_formatada || ev.data_inicio}
                       </p>
@@ -1294,14 +1309,14 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenDetails(ev)}
-                      className="p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition-all cursor-pointer"
+                      className="p-2 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 transition-all cursor-pointer"
                       title="Ver detalhes"
                       aria-label={`Ver detalhes de ${ev.titulo}`}
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                     </button>
                     {alreadyEnrolled ? (
-                      <span className="px-2.5 py-1.5 rounded-lg text-emerald-300 text-xs font-semibold whitespace-nowrap">
+                      <span className="px-2.5 py-1.5 rounded-lg text-emerald-700 dark:text-emerald-300 text-xs font-semibold whitespace-nowrap">
                         Inscrito
                       </span>
                     ) : (
@@ -1334,7 +1349,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Edu — Conectando você à Educação"
-          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-2xl p-0 sm:p-5 flex items-center justify-center overflow-hidden iv-fade-up"
+          className="fixed inset-0 z-50 bg-slate-900/45 dark:bg-slate-950/90 backdrop-blur-xl p-0 sm:p-4 md:p-6 flex items-center justify-center overflow-hidden iv-fade-up"
         >
           {/* Subtle atmospheric studio backdrop */}
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -1342,21 +1357,21 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             <div className="absolute bottom-0 right-1/4 w-[440px] h-[440px] rounded-full bg-sky-500/12 blur-3xl" />
           </div>
 
-          <section className="relative z-10 w-full max-w-5xl h-[100dvh] sm:h-full rounded-none sm:rounded-3xl bg-slate-900/90 backdrop-blur-2xl border-0 sm:border border-white/10 shadow-2xl shadow-black/70 text-slate-100 flex flex-col overflow-hidden">
+          <section className="relative z-10 w-full max-w-5xl h-[100dvh] sm:h-full rounded-none sm:rounded-3xl bg-white dark:bg-slate-900/95 backdrop-blur-2xl border-0 sm:border border-slate-300 dark:border-white/15 shadow-2xl shadow-slate-950/30 dark:shadow-black/70 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden">
             {/* Polished Workspace Header */}
-            <header className="px-3.5 sm:px-7 py-3 sm:py-4 border-b border-white/10 bg-slate-900/80 flex items-center justify-between gap-2 sm:gap-4 shrink-0">
+            <header className="px-3 sm:px-6 lg:px-7 py-2.5 sm:py-3.5 border-b border-slate-200 dark:border-white/10 bg-slate-50/95 dark:bg-slate-900/85 flex items-center justify-between gap-2 sm:gap-4 shrink-0">
               <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
                 {renderCompactHeaderAvatar(hasUserInteracted)}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="font-display text-sm sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
+                    <h2 className="font-display text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                       Edu
                     </h2>
-                    <span className="hidden sm:inline-block text-[11px] font-medium text-emerald-300 whitespace-nowrap">
+                    <span className="hidden sm:inline-block text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
                       Conectando você à Educação
                     </span>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-slate-400 truncate mt-0.5">
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
                     Assistente Acadêmico IFCE · {firstName}
                     {wizardState.active ? ' · Criando evento' : ''}
                   </p>
@@ -1367,7 +1382,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 <button
                   type="button"
                   onClick={handleResetConversation}
-                  className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 min-h-[38px]"
                   title="Reiniciar conversa"
                   aria-label="Limpar conversa"
                 >
@@ -1378,7 +1393,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsExpanded(false)}
-                  className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 min-h-[38px]"
                   title="Minimizar para janela flutuante"
                   aria-label="Minimizar Edu"
                 >
@@ -1392,7 +1407,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     setIsExpanded(false);
                     setIsOpen(false);
                   }}
-                  className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/30 text-slate-300 hover:text-white transition-all cursor-pointer shrink-0"
+                  className="p-2 rounded-xl bg-white dark:bg-white/5 hover:bg-rose-50 dark:hover:bg-rose-500/20 border border-slate-300 dark:border-white/10 hover:border-rose-300 dark:hover:border-rose-400/30 text-slate-700 dark:text-slate-200 hover:text-rose-700 dark:hover:text-white transition-all cursor-pointer shrink-0 min-h-[38px] min-w-[38px] flex items-center justify-center"
                   title="Fechar Edu"
                   aria-label="Fechar Edu"
                 >
@@ -1404,7 +1419,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             {/* Main Scrollable Viewport with Smooth Avatar Collapse */}
             <div
               ref={scrollContainerRef}
-              className="flex-1 overflow-y-auto iv-chat-scroll px-3.5 sm:px-8 py-4 sm:py-6"
+              className="flex-1 overflow-y-auto overflow-x-hidden iv-chat-scroll px-3 sm:px-6 lg:px-8 py-4 sm:py-6 bg-slate-50/50 dark:bg-slate-950/35"
             >
               {/* Initial Full-Body 3D Showcase (fades out & collapses smoothly after 1st message) */}
               <div
@@ -1416,16 +1431,16 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 }`}
               >
                 <div className="overflow-hidden">
-                  <div className="max-w-4xl mx-auto flex flex-col items-center text-center pt-0 sm:pt-3 pb-3 space-y-3.5 sm:space-y-6">
+                  <div className="max-w-4xl mx-auto flex flex-col items-center text-center pt-0 sm:pt-2 pb-3 space-y-3 sm:space-y-5">
                     {/* Full-Body 3D Mascot */}
                     <div className="relative flex flex-col items-center justify-center">
                       <div
                         aria-hidden="true"
-                        className="absolute inset-x-4 bottom-2 h-20 sm:h-28 rounded-full bg-emerald-500/20 blur-3xl"
+                        className="absolute inset-x-4 bottom-2 h-16 sm:h-24 rounded-full bg-emerald-500/20 blur-3xl"
                       />
                       {avatarImgFailed ? (
-                        <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl bg-slate-800/80 border border-emerald-400/30 flex items-center justify-center">
-                          <JarvisLogoMark className="w-16 h-16 sm:w-20 sm:h-20" />
+                        <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl bg-slate-100 dark:bg-slate-800/80 border border-emerald-400/40 flex items-center justify-center">
+                          <JarvisLogoMark className="w-14 h-14 sm:w-18 sm:h-18" />
                         </div>
                       ) : (
                         <img
@@ -1433,24 +1448,24 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                           alt="Edu — Assistente Acadêmico 3D do IFCE"
                           referrerPolicy="no-referrer"
                           onError={() => setAvatarImgFailed(true)}
-                          className="relative h-36 sm:h-60 md:h-72 w-auto object-contain iv-float-3d drop-shadow-[0_24px_42px_rgba(16,185,129,0.28)] select-none"
+                          className="relative h-32 sm:h-52 md:h-64 w-auto object-contain iv-float-3d drop-shadow-[0_20px_32px_rgba(16,185,129,0.25)] select-none"
                         />
                       )}
                       <div
                         aria-hidden="true"
-                        className="w-32 sm:w-40 h-2.5 sm:h-3 rounded-full bg-emerald-400/25 blur-md -mt-1"
+                        className="w-28 sm:w-36 h-2.5 sm:h-3 rounded-full bg-emerald-400/25 blur-md -mt-1"
                       />
                     </div>
 
                     {/* Welcoming Headline & Subtitle */}
                     <div className="space-y-1.5 sm:space-y-2 max-w-2xl px-1 sm:px-2">
-                      <h1 className="font-display text-lg sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
+                      <h1 className="font-display text-base sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
                         Olá! Sou o Edu — conectando você à Educação. Como posso ajudar hoje?
                       </h1>
-                      <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                         {canCreateEvents
                           ? 'Crie eventos pelo chat, gere capas em PNG, descrições e cronogramas completos para suas atividades.'
-                          : 'Acompanhe suas horas complementares, descubra eventos abertos e complete os 6 eixos do Passaporte Acadêmico.'}
+                          : 'Acompanhe suas horas complementares, seus selos de conquista e descubra eventos abertos para se inscrever.'}
                       </p>
                     </div>
 
@@ -1464,23 +1479,23 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                             type="button"
                             tabIndex={hasUserInteracted ? -1 : 0}
                             onClick={() => sendMessage(card.prompt)}
-                            className={`group p-3 sm:p-4 rounded-2xl bg-slate-950/60 hover:bg-slate-950/90 border border-white/10 ${card.accentBorder} transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between gap-2.5 sm:gap-3`}
+                            className={`group p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-950/65 hover:bg-emerald-50/40 dark:hover:bg-slate-950/90 border border-slate-300 dark:border-white/10 ${card.accentBorder} transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between gap-2.5 shadow-2xs`}
                           >
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between gap-2">
                               <div
-                                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center ${card.iconTint}`}
+                                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 ${card.iconTint}`}
                               >
                                 <CardIcon className="w-4 h-4" />
                               </div>
-                              <span className="text-[11px] font-medium text-slate-400 group-hover:text-emerald-300 transition-colors">
+                              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors whitespace-nowrap">
                                 Iniciar →
                               </span>
                             </div>
-                            <div>
-                              <h3 className="font-display text-xs sm:text-sm font-semibold text-white">
+                            <div className="min-w-0">
+                              <h3 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                 {card.title}
                               </h3>
-                              <p className="text-[11px] sm:text-xs text-slate-400 mt-1 leading-snug">
+                              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-1 leading-snug">
                                 {card.subtitle}
                               </p>
                             </div>
@@ -1500,29 +1515,31 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     return (
                       <div
                         key={msg.id}
-                        className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-2 iv-fade-up`}
+                        className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-2 iv-fade-up min-w-0`}
                       >
                         <div
-                          className={`flex items-start gap-2.5 sm:gap-3 ${
-                            isUser ? 'max-w-[88%] sm:max-w-[75%]' : 'max-w-full sm:max-w-[85%]'
+                          className={`flex items-start gap-2 sm:gap-3 min-w-0 ${
+                            isUser
+                              ? 'max-w-[90%] sm:max-w-[78%] justify-end'
+                              : 'w-full sm:max-w-[88%]'
                           }`}
                         >
                           {!isUser && renderCompactHeaderAvatar(true)}
                           <div
-                            className={`rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm leading-relaxed break-words min-w-0 ${
+                            className={`rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm leading-relaxed break-words [overflow-wrap:anywhere] min-w-0 ${
                               isUser
-                                ? 'bg-emerald-700 text-white rounded-br-md border border-emerald-500/40 shadow-sm'
+                                ? 'bg-emerald-700 text-white rounded-br-md border border-emerald-800/40 shadow-sm'
                                 : msg.isError
-                                ? 'bg-rose-950/70 text-rose-200 border border-rose-500/40 rounded-bl-md'
-                                : 'bg-slate-800/80 text-slate-100 border border-white/10 rounded-bl-md'
+                                ? 'bg-rose-50 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-500/40 rounded-bl-md'
+                                : 'bg-white dark:bg-slate-800/85 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-white/10 rounded-bl-md shadow-2xs'
                             }`}
                           >
                             {msg.notice && (
                               <div
                                 className={`mb-2.5 rounded-xl px-3 py-2 text-[11px] sm:text-xs leading-snug flex items-start gap-2 border ${
                                   msg.noticeTone === 'warning'
-                                    ? 'bg-amber-500/10 border-amber-400/30 text-amber-200'
-                                    : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200'
+                                    ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-400/30 text-amber-900 dark:text-amber-200'
+                                    : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-400/25 text-emerald-900 dark:text-emerald-200'
                                 }`}
                               >
                                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -1530,10 +1547,16 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                               </div>
                             )}
 
-                            <div>{renderFormattedText(msg.content)}</div>
+                            <div>{renderFormattedText(msg.content, isUser)}</div>
 
                             {msg.actionAppliedLabel && (
-                              <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+                              <div
+                                className={`mt-2.5 pt-2 border-t flex items-center gap-1.5 text-xs font-semibold ${
+                                  isUser
+                                    ? 'border-white/20 text-emerald-100'
+                                    : 'border-slate-200 dark:border-white/10 text-emerald-700 dark:text-emerald-300'
+                                }`}
+                              >
                                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                                 <span>{msg.actionAppliedLabel}</span>
                               </div>
@@ -1542,14 +1565,14 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                         </div>
 
                         {!isUser && (
-                          <div className="pl-0 sm:pl-12 w-full flex flex-col items-start space-y-2.5">
+                          <div className="pl-0 sm:pl-11 w-full min-w-0 flex flex-col items-start space-y-2.5">
                             {renderMessageRichContent(msg)}
                           </div>
                         )}
 
                         <span
-                          className={`text-[10px] font-mono text-slate-500 tabular-nums ${
-                            isUser ? 'px-1' : 'pl-1 sm:pl-12'
+                          className={`text-[10px] font-mono text-slate-600 dark:text-slate-400 tabular-nums ${
+                            isUser ? 'px-1' : 'pl-1 sm:pl-11'
                           }`}
                         >
                           {msg.timestamp}
@@ -1559,8 +1582,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                   })}
 
                   {(isSending || isPublishingDraft) && (
-                    <div className="flex items-center gap-2.5 text-xs text-slate-400 pl-1 sm:pl-12">
-                      <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                    <div className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300 pl-1 sm:pl-11">
+                      <Loader2 className="w-4 h-4 animate-spin text-emerald-700 dark:text-emerald-400" />
                       <span>
                         {isPublishingDraft
                           ? 'Edu está publicando seu evento...'
@@ -1573,8 +1596,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             </div>
 
             {/* Bottom Composer Bar */}
-            <footer className="border-t border-white/10 bg-slate-900/90 px-3 sm:px-8 py-3 sm:py-4 shrink-0">
-              <div className="max-w-3xl mx-auto space-y-2.5 sm:space-y-3">
+            <footer className="border-t border-slate-200 dark:border-white/10 bg-slate-50/95 dark:bg-slate-900/95 px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0">
+              <div className="max-w-3xl mx-auto space-y-2.5">
                 {hasUserInteracted && (
                   <div className="flex items-center gap-1.5 overflow-x-auto iv-chat-scroll pb-0.5">
                     {quickPrompts.map((prompt) => (
@@ -1583,7 +1606,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                         type="button"
                         disabled={isSending || isPublishingDraft}
                         onClick={() => sendMessage(prompt)}
-                        className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-emerald-500/15 text-slate-300 hover:text-emerald-200 border border-white/10 hover:border-emerald-400/35 text-xs font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-xl bg-white dark:bg-white/5 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-slate-700 dark:text-slate-200 hover:text-emerald-800 dark:hover:text-emerald-200 border border-slate-300 dark:border-white/10 hover:border-emerald-400 dark:hover:border-emerald-400/35 text-xs font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 disabled:opacity-50"
                       >
                         {prompt}
                       </button>
@@ -1593,7 +1616,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
 
                 <form
                   onSubmit={handleSubmit}
-                  className="flex items-center gap-2 sm:gap-2.5 rounded-2xl bg-slate-950/80 border border-white/10 focus-within:border-emerald-400/60 p-1.5 transition-colors"
+                  className="flex items-center gap-2 rounded-2xl bg-white dark:bg-slate-950/85 border border-slate-300 dark:border-white/15 focus-within:border-emerald-600 dark:focus-within:border-emerald-400/60 p-1.5 transition-colors shadow-2xs"
                 >
                   <input
                     ref={inputRef}
@@ -1607,7 +1630,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                     }
                     disabled={isSending || isPublishingDraft}
                     maxLength={1200}
-                    className="flex-1 min-w-0 px-3 py-2 bg-transparent text-xs sm:text-sm text-white placeholder-slate-400 outline-none"
+                    className="flex-1 min-w-0 px-3 py-2 bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none min-h-[40px]"
                   />
                   <button
                     type="submit"
@@ -1628,37 +1651,37 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
       {/* =====================================================================
           COMPACT FLOATING DRAWER + INSTITUTIONAL AI BUTTON
          ===================================================================== */}
-      <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:right-6 lg:bottom-6 z-50 flex flex-col items-stretch sm:items-end gap-3 pointer-events-none">
+      <div className="fixed bottom-[4.75rem] left-2.5 right-2.5 sm:left-auto sm:right-6 lg:bottom-6 z-50 flex flex-col items-stretch sm:items-end gap-2.5 sm:gap-3 pointer-events-none">
         {isOpen && !isExpanded && (
           <section
             aria-label="Janela do Assistente Acadêmico Edu"
-            className="pointer-events-auto w-full sm:w-[420px] h-[min(560px,calc(100dvh-7.5rem))] bg-slate-900/95 backdrop-blur-2xl rounded-3xl border border-white/10 shadow-2xl shadow-black/65 text-slate-100 flex flex-col overflow-hidden iv-modal-in"
+            className="pointer-events-auto w-full sm:w-[420px] md:w-[440px] h-[min(540px,calc(100dvh-9.5rem))] lg:h-[min(560px,calc(100dvh-7.5rem))] bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl sm:rounded-3xl border border-slate-300 dark:border-white/15 shadow-2xl shadow-slate-950/25 dark:shadow-black/65 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden iv-modal-in"
           >
             {/* Compact Header */}
-            <header className="px-4 py-3.5 border-b border-white/10 bg-slate-900/80 flex items-center justify-between gap-3 shrink-0">
+            <header className="px-3.5 sm:px-4 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50/95 dark:bg-slate-900/85 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 {renderCompactHeaderAvatar(true)}
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-display text-sm font-bold tracking-tight text-white leading-none">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <h2 className="font-display text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none shrink-0">
                       Edu
                     </h2>
-                    <span className="text-[11px] font-medium text-emerald-300 truncate">
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 truncate">
                       Conectando você à Educação
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 truncate mt-1">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-1">
                     {canCreateEvents ? 'Copiloto IFCE' : 'Assistente Acadêmico'} ·{' '}
                     {currentUser.perfil.toLowerCase()}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsExpanded(true)}
-                  className="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition-all cursor-pointer"
+                  className="p-2 rounded-xl hover:bg-slate-200/75 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-all cursor-pointer"
                   title="Expandir para tela cheia"
                   aria-label="Expandir Edu para tela cheia"
                 >
@@ -1667,7 +1690,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 <button
                   type="button"
                   onClick={handleResetConversation}
-                  className="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition-all cursor-pointer"
+                  className="p-2 rounded-xl hover:bg-slate-200/75 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-all cursor-pointer"
                   title="Limpar conversa"
                   aria-label="Limpar conversa"
                 >
@@ -1676,7 +1699,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition-all cursor-pointer"
+                  className="p-2 rounded-xl hover:bg-slate-200/75 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-all cursor-pointer"
                   title="Fechar Edu"
                   aria-label="Fechar Edu"
                 >
@@ -1688,50 +1711,71 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             {/* Compact Messages History */}
             <div
               ref={scrollContainerRef}
-              className="flex-1 overflow-y-auto iv-chat-scroll p-4 space-y-4 bg-slate-950/35"
+              className="flex-1 overflow-y-auto overflow-x-hidden iv-chat-scroll p-3 sm:p-4 space-y-3.5 bg-slate-50/70 dark:bg-slate-950/35"
             >
               {messages.map((msg) => {
                 const isUser = msg.role === 'user';
                 return (
                   <div
                     key={msg.id}
-                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-1.5 iv-fade-up`}
+                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-1.5 iv-fade-up min-w-0`}
                   >
                     <div
-                      className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                        isUser
-                          ? 'bg-emerald-700 text-white rounded-br-md border border-emerald-500/40'
-                          : msg.isError
-                          ? 'bg-rose-950/70 text-rose-200 border border-rose-500/40 rounded-bl-md'
-                          : 'bg-slate-800/85 text-slate-100 border border-white/10 rounded-bl-md'
+                      className={`flex items-start gap-2 min-w-0 ${
+                        isUser ? 'max-w-[90%] justify-end' : 'max-w-full'
                       }`}
                     >
-                      {msg.notice && (
-                        <div
-                          className={`mb-2 rounded-xl px-2.5 py-2 text-[11px] leading-snug flex items-start gap-1.5 border ${
-                            msg.noticeTone === 'warning'
-                              ? 'bg-amber-500/10 border-amber-400/30 text-amber-200'
-                              : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200'
-                          }`}
-                        >
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                          <span>{msg.notice}</span>
-                        </div>
-                      )}
+                      {!isUser && renderCompactHeaderAvatar(true)}
+                      <div
+                        className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed break-words [overflow-wrap:anywhere] min-w-0 ${
+                          isUser
+                            ? 'bg-emerald-700 text-white rounded-br-md border border-emerald-800/40 shadow-xs'
+                            : msg.isError
+                            ? 'bg-rose-50 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-500/40 rounded-bl-md'
+                            : 'bg-white dark:bg-slate-800/85 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-white/10 rounded-bl-md shadow-2xs'
+                        }`}
+                      >
+                        {msg.notice && (
+                          <div
+                            className={`mb-2 rounded-xl px-2.5 py-2 text-[11px] leading-snug flex items-start gap-1.5 border ${
+                              msg.noticeTone === 'warning'
+                                ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-400/30 text-amber-900 dark:text-amber-200'
+                                : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-400/25 text-emerald-900 dark:text-emerald-200'
+                            }`}
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>{msg.notice}</span>
+                          </div>
+                        )}
 
-                      <div>{renderFormattedText(msg.content)}</div>
+                        <div>{renderFormattedText(msg.content, isUser)}</div>
 
-                      {msg.actionAppliedLabel && (
-                        <div className="mt-2 pt-2 border-t border-white/10 flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                          <span>{msg.actionAppliedLabel}</span>
-                        </div>
-                      )}
+                        {msg.actionAppliedLabel && (
+                          <div
+                            className={`mt-2 pt-2 border-t flex items-center gap-1.5 text-[11px] font-semibold ${
+                              isUser
+                                ? 'border-white/20 text-emerald-100'
+                                : 'border-slate-200 dark:border-white/10 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>{msg.actionAppliedLabel}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    {renderMessageRichContent(msg)}
+                    {!isUser && (
+                      <div className="w-full min-w-0 flex flex-col items-start space-y-2 pl-0 sm:pl-10">
+                        {renderMessageRichContent(msg)}
+                      </div>
+                    )}
 
-                    <span className="text-[10px] font-mono text-slate-500 px-1 tabular-nums">
+                    <span
+                      className={`text-[10px] font-mono text-slate-600 dark:text-slate-400 tabular-nums ${
+                        isUser ? 'px-1' : 'pl-1 sm:pl-10'
+                      }`}
+                    >
                       {msg.timestamp}
                     </span>
                   </div>
@@ -1739,8 +1783,8 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
               })}
 
               {(isSending || isPublishingDraft) && (
-                <div className="flex items-center gap-2 text-xs text-slate-400 px-1 py-1">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 px-1 py-1">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700 dark:text-emerald-400" />
                   <span>
                     {isPublishingDraft
                       ? 'Edu está publicando seu evento...'
@@ -1751,14 +1795,14 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             </div>
 
             {/* Quick Suggestion Strip */}
-            <div className="px-3.5 py-2.5 border-t border-white/10 bg-slate-900/80 iv-chat-scroll flex items-center gap-1.5 overflow-x-auto shrink-0">
+            <div className="px-3 py-2 border-t border-slate-200 dark:border-white/10 bg-slate-50/90 dark:bg-slate-900/85 iv-chat-scroll flex items-center gap-1.5 overflow-x-auto shrink-0">
               {quickPrompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   disabled={isSending || isPublishingDraft}
                   onClick={() => sendMessage(prompt)}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-emerald-500/15 text-slate-300 hover:text-emerald-200 border border-white/10 hover:border-emerald-400/35 text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                  className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-white/5 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-slate-700 dark:text-slate-200 hover:text-emerald-800 dark:hover:text-emerald-200 border border-slate-300 dark:border-white/10 hover:border-emerald-400 dark:hover:border-emerald-400/35 text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 disabled:opacity-50"
                 >
                   {prompt}
                 </button>
@@ -1768,7 +1812,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             {/* Compact Input Bar */}
             <form
               onSubmit={handleSubmit}
-              className="p-3 border-t border-white/10 bg-slate-900/90 flex items-center gap-2 shrink-0"
+              className="p-2.5 sm:p-3 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/95 flex items-center gap-2 shrink-0"
             >
               <input
                 ref={inputRef}
@@ -1782,7 +1826,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                 }
                 disabled={isSending || isPublishingDraft}
                 maxLength={1200}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-white/10 bg-slate-950/80 focus:bg-slate-950 focus:border-emerald-400/60 text-xs text-white placeholder-slate-400 outline-none transition-all min-h-[40px]"
+                className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-950/80 focus:bg-white dark:focus:bg-slate-950 focus:border-emerald-600 dark:focus:border-emerald-400/60 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all min-h-[40px]"
               />
               <button
                 type="submit"

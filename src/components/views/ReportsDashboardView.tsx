@@ -362,7 +362,7 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
             <BarChart3 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>Dashboard e Relatórios</span>
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 sm:mt-1">
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 sm:mt-1">
             {isAdmin
               ? 'Análise institucional comparativa entre todos os eventos da plataforma IFCE Iventus.'
               : 'Indicadores de adesão, presença e desempenho comparativo dos eventos sob sua coordenação.'}
@@ -373,7 +373,7 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
           aria-label="Filtrar relatórios por status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as any)}
-          className="px-3.5 py-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-slate-900/75 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm outline-none focus:border-emerald-500 cursor-pointer min-h-[40px] w-full sm:w-auto"
+          className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-white/95 dark:bg-slate-900/75 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-sm outline-none focus:border-emerald-600 cursor-pointer min-h-[40px] w-full sm:w-auto"
         >
           <option value="TODOS">Todos os status ({scopedEventos.length})</option>
           <option value="PUBLICADO">Publicados ativos</option>
@@ -384,55 +384,55 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Eventos Analisados</span>
-            <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Calendar className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
           </div>
           <p className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1.5">
             {summaryKPIs.totalEvents}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             {summaryKPIs.totalInsc} inscrições totais
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Presença Média (P+J)</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
           </div>
-          <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-1.5">
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-400 mt-1.5">
             {summaryKPIs.avgPresenca}%
           </p>
-          <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             Média do site: {siteAverages.mediaPresencaPct}%
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Certificados Emitidos</span>
-            <Award className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+            <Award className="w-4 h-4 text-sky-700 dark:text-sky-400" />
           </div>
-          <p className="text-2xl font-extrabold font-mono tabular-nums text-sky-700 dark:text-sky-400 mt-1.5">
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-sky-800 dark:text-sky-400 mt-1.5">
             {summaryKPIs.totalCerts}
           </p>
-          <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             Média/evento: {siteAverages.mediaCertificadosPorEvento}
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span>Avaliação Média</span>
             <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
           </div>
-          <p className="text-2xl font-extrabold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-1.5">
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1.5">
             {summaryKPIs.avgNota !== null ? summaryKPIs.avgNota.toFixed(1) : '—'}
-            <span className="text-xs font-normal text-slate-400 dark:text-slate-500 ml-1">/ 5.0</span>
+            <span className="text-xs font-normal text-slate-600 dark:text-slate-500 ml-1">/ 5.0</span>
           </p>
-          <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400 mt-0.5 truncate">
             Média site: {siteAverages.mediaNotaGeral !== null ? siteAverages.mediaNotaGeral.toFixed(1) : '—'}
           </p>
         </div>
@@ -441,21 +441,21 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
       {/* Comparative Analytics Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* Left: Comparative Event vs Site Average Bar Chart */}
-        <div className="lg:col-span-7 bg-white/85 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 sm:p-5 shadow-sm space-y-4">
+        <div className="lg:col-span-7 bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <TrendingUp className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <span>Comparativo: Presença vs. Média da Plataforma</span>
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                 Linha tracejada indica a média institucional de presença ({siteAverages.mediaPresencaPct}%)
               </p>
             </div>
           </div>
 
           {scopedMetrics.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">
+            <p className="text-xs text-slate-600 dark:text-slate-400 py-8 text-center">
               Nenhum evento encontrado para o filtro atual.
             </p>
           ) : (
@@ -470,30 +470,30 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                     className="w-full text-left group cursor-pointer space-y-1"
                   >
                     <div className="flex items-center justify-between text-xs gap-2">
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
                         {m.evento.titulo}
                       </span>
-                      <span className="font-mono tabular-nums text-[11px] shrink-0 text-slate-600 dark:text-slate-300">
+                      <span className="font-mono tabular-nums text-[11px] shrink-0 text-slate-700 dark:text-slate-300">
                         <strong>{m.presencaPct}%</strong>{' '}
                         <span
                           className={
                             diff >= 0
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-amber-600 dark:text-amber-400'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-amber-700 dark:text-amber-400'
                           }
                         >
                           ({diff >= 0 ? `+${diff}` : diff}%)
                         </span>
                       </span>
                     </div>
-                    <div className="relative h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="relative h-2.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-700"
                         style={{ width: `${Math.max(4, m.presencaPct)}%` }}
                       />
                       {siteAverages.mediaPresencaPct > 0 && (
                         <div
-                          className="absolute top-0 bottom-0 w-0.5 bg-slate-900/70 dark:bg-white/80"
+                          className="absolute top-0 bottom-0 w-0.5 bg-slate-900/80 dark:bg-white/80"
                           style={{ left: `${Math.min(99, siteAverages.mediaPresencaPct)}%` }}
                           title={`Média do site: ${siteAverages.mediaPresencaPct}%`}
                         />
@@ -507,33 +507,33 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
         </div>
 
         {/* Right: Participação por Eixo + P/J/F Distribution */}
-        <div className="lg:col-span-5 bg-white/85 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-4 sm:p-5 shadow-sm space-y-4">
+        <div className="lg:col-span-5 bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card p-4 sm:p-5 shadow-sm space-y-4">
           <div>
             <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-50">
               Participação por Eixo Acadêmico
             </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
               Volume de inscritos confirmados e distribuição P / J / F
             </p>
           </div>
 
           <div className="space-y-2.5">
             {axisDistribution.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+              <p className="text-xs text-slate-600 dark:text-slate-400 py-4 text-center">
                 Sem dados por eixo ainda.
               </p>
             ) : (
               axisDistribution.map((axis) => (
                 <div key={axis.axis} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
                       Eixo {axis.axis} ({axis.events})
                     </span>
-                    <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100">
+                    <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                       {axis.inscritos} inscritos
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 transition-all duration-700"
                       style={{ width: `${axis.widthPct}%` }}
@@ -544,19 +544,19 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
             )}
           </div>
 
-          <div className="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2">
+          <div className="pt-3 border-t border-slate-200 dark:border-white/10 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-              <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+              <span className="text-emerald-800 dark:text-emerald-400 font-bold">
                 {summaryKPIs.totalP}P
               </span>
-              <span className="text-amber-700 dark:text-amber-400 font-bold">
+              <span className="text-amber-800 dark:text-amber-400 font-bold">
                 {summaryKPIs.totalJ}J
               </span>
-              <span className="text-red-600 dark:text-red-400 font-bold">
+              <span className="text-red-700 dark:text-red-400 font-bold">
                 {summaryKPIs.totalF}F
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">
               {(() => {
                 const denom = Math.max(1, summaryKPIs.totalP + summaryKPIs.totalJ + summaryKPIs.totalF);
                 return (
@@ -583,17 +583,17 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
 
       {/* Clickable Event Report Cards */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-50">
             Relatórios Individuais por Evento
           </h2>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-slate-600 dark:text-slate-400">
             Clique em um evento para abrir o relatório detalhado e gerar PDF timbrado
           </span>
         </div>
 
         {scopedMetrics.length === 0 ? (
-          <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-dashed border-slate-300/90 dark:border-white/15 p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-10 text-center text-xs text-slate-600 dark:text-slate-400">
             Nenhum evento disponível para exibição de relatório.
           </div>
         ) : (
@@ -608,7 +608,7 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                   key={m.evento.id_evento}
                   type="button"
                   onClick={() => setSelectedEventId(m.evento.id_evento)}
-                  className="text-left bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card hover:border-emerald-500/50 dark:hover:border-emerald-400/50 shadow-lg shadow-slate-900/[0.04] dark:shadow-black/30 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer group"
+                  className="text-left bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/10 iv-zenith-card hover:border-emerald-500/70 dark:hover:border-emerald-400/50 shadow-lg shadow-slate-900/[0.04] dark:shadow-black/30 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer group"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
@@ -621,7 +621,7 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                         <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors line-clamp-2 leading-snug">
                           {m.evento.titulo}
                         </h3>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
                           Eixo {m.evento.categoria || 'Acadêmico'} ·{' '}
                           {m.evento.organizador_nome || 'Coordenação IFCE'}
                         </p>
@@ -629,46 +629,46 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/70 dark:border-white/5">
-                        <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300/80 dark:border-white/5">
+                        <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">
                           Inscritos
                         </p>
                         <p className="text-sm font-extrabold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
                           {m.inscritosCount}/{m.vagas}
                         </p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/70 dark:border-white/5">
-                        <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300/80 dark:border-white/5">
+                        <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">
                           Presença (P+J)
                         </p>
-                        <p className="text-sm font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
+                        <p className="text-sm font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-400 mt-0.5">
                           {m.presencaPct}%
                         </p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/70 dark:border-white/5">
-                        <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300/80 dark:border-white/5">
+                        <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">
                           Certificados
                         </p>
-                        <p className="text-sm font-extrabold font-mono tabular-nums text-sky-700 dark:text-sky-400 mt-0.5">
+                        <p className="text-sm font-extrabold font-mono tabular-nums text-sky-800 dark:text-sky-400 mt-0.5">
                           {m.certificadosCount}
                         </p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/70 dark:border-white/5">
-                        <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300/80 dark:border-white/5">
+                        <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">
                           Nota Média
                         </p>
-                        <p className="text-sm font-extrabold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                        <p className="text-sm font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
                           {m.notaMedia !== null ? `${m.notaMedia.toFixed(1)}/5` : '—'}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+                  <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400 truncate">
                       {retention || `${m.sessoes.length} sessão(ões)`}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-800 dark:text-emerald-400 shrink-0">
                       <span>Ver Relatório</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </span>
@@ -695,12 +695,12 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
               role="dialog"
               aria-modal="true"
               aria-labelledby="event-report-modal-title"
-              className="w-full max-w-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col iv-modal-in"
+              className="w-full max-w-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl border border-slate-300 dark:border-white/10 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col iv-modal-in"
             >
               {/* Modal Header */}
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-emerald-800 dark:text-emerald-400">
                     <FileText className="w-3.5 h-3.5 shrink-0" />
                     <span>Relatório Analítico do Evento</span>
                     {isLoadingDetail && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -711,7 +711,7 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                   >
                     {selectedModalMetrics.evento.titulo}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                     Eixo {selectedModalMetrics.evento.categoria || 'Acadêmico'} ·{' '}
                     {selectedModalMetrics.evento.organizador_nome || 'Coordenação IFCE'}
                   </p>
@@ -730,7 +730,7 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                     type="button"
                     onClick={() => setSelectedEventId(null)}
                     aria-label="Fechar relatório do evento"
-                    className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer shrink-0"
+                    className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-slate-300 cursor-pointer shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -738,19 +738,19 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
               </div>
 
               {/* Modal Body */}
-              <div className="p-5 overflow-y-auto space-y-5 flex-1">
+              <div className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
                 {/* Metadata Strip */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/10">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700 dark:text-slate-300 p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-300 dark:border-white/10">
                   <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                    <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <Calendar className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     {selectedModalMetrics.evento.data_formatada || selectedModalMetrics.evento.data_inicio}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     {selectedModalMetrics.evento.local}
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                    <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <Users className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     {selectedModalMetrics.inscritosCount}/{selectedModalMetrics.vagas} vagas (
                     {selectedModalMetrics.ocupacaoPct}%)
                   </span>
@@ -758,43 +758,43 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
 
                 {/* Comparative Metrics Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-4 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-slate-900/60 space-y-1.5">
+                  <div className="p-4 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900/60 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
                         Presença Acumulada (P + J)
                       </span>
-                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      <span className="font-mono font-bold text-emerald-800 dark:text-emerald-400 tabular-nums">
                         {selectedModalMetrics.presencaPct}%
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                       <div
                         className="h-full bg-emerald-500 rounded-full"
                         style={{ width: `${selectedModalMetrics.presencaPct}%` }}
                       />
                     </div>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
                       Média do site: {siteAverages.mediaPresencaPct}% · {selectedModalMetrics.totalP}P ·{' '}
                       {selectedModalMetrics.totalJ}J · {selectedModalMetrics.totalF}F
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-slate-900/60 space-y-1.5">
+                  <div className="p-4 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900/60 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
                         Ocupação & Certificados
                       </span>
-                      <span className="font-mono font-bold text-sky-700 dark:text-sky-400 tabular-nums">
+                      <span className="font-mono font-bold text-sky-800 dark:text-sky-400 tabular-nums">
                         {selectedModalMetrics.ocupacaoPct}% · {selectedModalMetrics.certificadosCount} cert.
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                       <div
                         className="h-full bg-sky-500 rounded-full"
                         style={{ width: `${selectedModalMetrics.ocupacaoPct}%` }}
                       />
                     </div>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
                       Média ocupação site: {siteAverages.mediaOcupacaoPct}% · Nota média:{' '}
                       {selectedModalMetrics.notaMedia !== null
                         ? `${selectedModalMetrics.notaMedia.toFixed(1)}/5`
@@ -805,12 +805,12 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
 
                 {/* Sessions Table */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Desempenho por Sessão / Subatividade ({selectedModalMetrics.sessoes.length})
                   </h3>
-                  <div className="rounded-xl border border-slate-200/80 dark:border-white/10 overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 font-semibold">
+                  <div className="rounded-xl border border-slate-300 dark:border-white/10 overflow-x-auto">
+                    <table className="w-full text-left text-xs min-w-[460px]">
+                      <thead className="bg-slate-100/90 dark:bg-slate-800/70 border-b border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-400 font-semibold">
                         <tr>
                           <th className="px-3.5 py-2.5">Sessão</th>
                           <th className="px-3.5 py-2.5">Data / Horário</th>
@@ -818,22 +818,22 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                           <th className="px-3.5 py-2.5 text-right">P / J / F</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+                      <tbody className="divide-y divide-slate-200 dark:divide-white/10">
                         {selectedModalMetrics.sessoes.map((sess, idx) => (
                           <tr key={idx}>
-                            <td className="px-3.5 py-2.5 font-semibold text-slate-800 dark:text-slate-100">
+                            <td className="px-3.5 py-2.5 font-semibold text-slate-900 dark:text-slate-100">
                               {sess.titulo}
                             </td>
-                            <td className="px-3.5 py-2.5 font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            <td className="px-3.5 py-2.5 font-mono tabular-nums text-slate-600 dark:text-slate-400">
                               {sess.dia} {sess.horario ? `· ${sess.horario}` : ''}
                             </td>
-                            <td className="px-3.5 py-2.5 text-slate-600 dark:text-slate-300">
+                            <td className="px-3.5 py-2.5 text-slate-700 dark:text-slate-300">
                               {sess.contaPercentual ? 'Conta %' : 'Livre'}
                             </td>
-                            <td className="px-3.5 py-2.5 text-right font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200">
-                              <span className="text-emerald-600 dark:text-emerald-400">{sess.presentes}P</span> ·{' '}
-                              <span className="text-amber-600 dark:text-amber-400">{sess.justificadas}J</span> ·{' '}
-                              <span className="text-red-600 dark:text-red-400">{sess.faltas}F</span>
+                            <td className="px-3.5 py-2.5 text-right font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+                              <span className="text-emerald-700 dark:text-emerald-400">{sess.presentes}P</span> ·{' '}
+                              <span className="text-amber-700 dark:text-amber-400">{sess.justificadas}J</span> ·{' '}
+                              <span className="text-red-700 dark:text-red-400">{sess.faltas}F</span>
                             </td>
                           </tr>
                         ))}
@@ -844,12 +844,12 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
 
                 {/* Recent Audit Logs */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5" />
                     <span>Histórico de Auditoria ({modalLogs.length})</span>
                   </h3>
                   {modalLogs.length === 0 ? (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 p-3 rounded-xl bg-slate-100 dark:bg-slate-800/40">
                       Nenhum registro de auditoria disponível para este evento.
                     </p>
                   ) : (
@@ -857,17 +857,17 @@ export const ReportsDashboardView: React.FC<ReportsDashboardViewProps> = ({
                       {modalLogs.slice(0, 10).map((entry) => (
                         <div
                           key={entry.id_log}
-                          className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-white/5 text-xs flex flex-col gap-0.5"
+                          className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-300/80 dark:border-white/5 text-xs flex flex-col gap-0.5"
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <strong className="text-emerald-700 dark:text-emerald-300">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <strong className="text-emerald-800 dark:text-emerald-300">
                               {entry.autor_nome}
                             </strong>
-                            <span className="font-mono tabular-nums text-slate-400">
+                            <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
                               {new Date(entry.created_at).toLocaleString('pt-BR')}
                             </span>
                           </div>
-                          <p className="text-slate-700 dark:text-slate-200">{entry.detalhes}</p>
+                          <p className="text-slate-800 dark:text-slate-200">{entry.detalhes}</p>
                         </div>
                       ))}
                     </div>

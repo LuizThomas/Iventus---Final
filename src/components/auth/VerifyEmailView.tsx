@@ -228,7 +228,7 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({
         <ThemeToggle compact />
       </div>
 
-      <div className="w-full max-w-md bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-6 sm:p-10 text-center iv-fade-up">
+      <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-300 dark:border-slate-800/80 shadow-xl p-5 sm:p-10 text-center iv-fade-up">
         <div className="flex justify-center mb-6">
           <Logo size="md" showText={false} />
         </div>
@@ -316,11 +316,11 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({
             </div>
 
             {errorCode !== 'TOKEN_ALREADY_USED' && (
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-left space-y-4">
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 text-left space-y-4">
                 <form onSubmit={handleResend} className="space-y-2.5">
                   <label
                     htmlFor="verify-resend-email"
-                    className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                    className="block text-xs font-bold text-slate-800 dark:text-slate-300"
                   >
                     Seu e-mail cadastrado (para confirmar código ou reenviar):
                   </label>
@@ -332,7 +332,7 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({
                       onChange={(e) => setResendEmail(e.target.value)}
                       placeholder="seu-email@aluno.ifce.edu.br"
                       required
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-xs text-slate-800 dark:text-slate-100 outline-none min-h-[42px]"
+                      className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none min-h-[42px]"
                     />
                     <button
                       type="submit"
@@ -354,8 +354,8 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({
                     <div
                       className={`p-3 rounded-xl text-xs font-medium border ${
                         resendMessage.type === 'success'
-                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
-                          : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800'
+                          : 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-300 border-red-300 dark:border-red-800'
                       }`}
                     >
                       <p>{resendMessage.text}</p>
@@ -377,16 +377,16 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({
                 {resendEmail.trim() && (
                   <form
                     onSubmit={handleVerifyWithCode}
-                    className="p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2"
+                    className="p-3 bg-slate-100/80 dark:bg-slate-800/70 rounded-xl border border-slate-300 dark:border-slate-700 space-y-2"
                   >
                     <label
                       htmlFor="verify-otp-code"
-                      className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1"
+                      className="block text-[11px] font-bold text-slate-800 dark:text-slate-300 flex items-center gap-1"
                     >
                       <KeyRound className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                       <span>Digite o código de 6 dígitos recebido no seu e-mail:</span>
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         id="verify-otp-code"
                         type="text"
@@ -398,12 +398,12 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({
                           setCodeError(null);
                         }}
                         placeholder="000000"
-                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center font-mono text-sm font-bold tracking-[0.25em] text-slate-900 dark:text-white outline-none min-h-[38px]"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center font-mono text-sm font-bold tracking-[0.25em] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none min-h-[38px]"
                       />
                       <button
                         type="submit"
                         disabled={verifyingCode || otpCode.length < 6}
-                        className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg disabled:opacity-50 cursor-pointer min-h-[38px]"
+                        className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg disabled:opacity-50 cursor-pointer min-h-[38px] whitespace-nowrap"
                       >
                         {verifyingCode ? 'Validando...' : 'Confirmar'}
                       </button>

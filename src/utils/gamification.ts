@@ -5,7 +5,6 @@ import {
   Evento,
   EventoFeedback,
   Inscricao,
-  PassportAxisId,
   Usuario,
 } from '../types/index.js';
 
@@ -79,26 +78,6 @@ export interface AcademicBadge {
     | 'message';
 }
 
-export interface PassportStamp {
-  axis: PassportAxisId;
-  categoria: CategoriaEvento;
-  label: string;
-  title: string;
-  subtitle: string;
-  stamped: boolean;
-  eventTitle?: string;
-  stampedAt?: string;
-  horas: number;
-}
-
-export interface AcademicPassportSummary {
-  stamps: PassportStamp[];
-  completedCount: number;
-  totalCount: number;
-  isJourneyComplete: boolean;
-  totalHoras: number;
-}
-
 export type BadgeShape = 'hexagon' | 'square' | 'circle';
 export type BadgeEmblemType =
   | 'quill'
@@ -110,8 +89,8 @@ export type BadgeEmblemType =
   | 'star_seal';
 
 export interface BadgeRankTier {
-  rank: number; // 1..8
-  roman: 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' | 'VIII';
+  rank: number; // 1..5
+  roman: 'I' | 'II' | 'III' | 'IV' | 'V';
   threshold: number;
   unlocked: boolean;
   requirementLabel: string;
@@ -126,7 +105,7 @@ export interface BadgeFamily {
   shape: BadgeShape;
   emblemType: BadgeEmblemType;
   currentValue: number;
-  unlockedRank: number; // 0 if none unlocked, 1..8 highest unlocked rank
+  unlockedRank: number; // 0 if none unlocked, 1..5 highest unlocked rank
   nextTarget: number | null;
   progressToNextPercent: number;
   ranks: BadgeRankTier[];
@@ -135,7 +114,7 @@ export interface BadgeFamily {
 export interface CardBadgeSlot {
   slotIndex: number; // 0..4
   family: BadgeFamily | null;
-  displayRank: number; // 0 if locked/empty, 1..8 if unlocked
+  displayRank: number; // 0 if locked/empty, 1..5 if unlocked
   isPinned: boolean;
 }
 
@@ -163,7 +142,6 @@ export interface GamificationSummary {
   badgeFamilies: BadgeFamily[];
   cardBadgeSlots: CardBadgeSlot[];
   hasCustomCardBadges: boolean;
-  passport: AcademicPassportSummary;
 }
 
 export const ACADEMIC_CATEGORIES: CategoriaEvento[] = [
@@ -203,57 +181,6 @@ export const CATEGORY_META: Record<
     label: 'Workshops',
     stampTitle: 'Eixo Workshops',
     stampSubtitle: 'Minicursos & Oficinas Práticas',
-  },
-};
-
-export const PASSPORT_AXES: PassportAxisId[] = [
-  'Ensino',
-  'Pesquisa',
-  'Extensao',
-  'Workshop',
-  'Inovacao',
-  'Simposios',
-];
-
-export const PASSPORT_AXIS_META: Record<
-  PassportAxisId,
-  { categoria: CategoriaEvento; label: string; stampTitle: string; stampSubtitle: string }
-> = {
-  Ensino: {
-    categoria: 'Ensino',
-    label: 'Ensino',
-    stampTitle: 'Eixo Ensino',
-    stampSubtitle: 'Palestras, Talks & Aulas Magnas',
-  },
-  Pesquisa: {
-    categoria: 'Pesquisa',
-    label: 'Pesquisa',
-    stampTitle: 'Eixo Pesquisa',
-    stampSubtitle: 'Iniciação Científica & Artigos',
-  },
-  Extensao: {
-    categoria: 'Extensão',
-    label: 'Extensão',
-    stampTitle: 'Eixo Extensão',
-    stampSubtitle: 'Ação Social & Comunidade IFCE',
-  },
-  Workshop: {
-    categoria: 'Workshop',
-    label: 'Workshops',
-    stampTitle: 'Eixo Workshops',
-    stampSubtitle: 'Oficinas Práticas & Minicursos',
-  },
-  Inovacao: {
-    categoria: 'Extensão',
-    label: 'Inovação',
-    stampTitle: 'Eixo Inovação',
-    stampSubtitle: 'Hackathons, Gincanas & Desafios',
-  },
-  Simposios: {
-    categoria: 'Pesquisa',
-    label: 'Simpósios',
-    stampTitle: 'Eixo Simpósios',
-    stampSubtitle: 'Mesas Redondas, Feiras & Mostras',
   },
 };
 
@@ -455,59 +382,6 @@ export function inferEventCategory(
   return 'Ensino';
 }
 
-export function inferPassportAxis(input?: {
-  categoria?: string | null;
-  tipo_evento?: string | null;
-  titulo?: string | null;
-  atividadeTitulo?: string | null;
-  descricao?: string | null;
-}): PassportAxisId {
-  const combined = [
-    input?.tipo_evento,
-    input?.titulo,
-    input?.atividadeTitulo,
-    input?.descricao,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-  if (
-    combined.includes('gincana') ||
-    combined.includes('competi') ||
-    combined.includes('hackathon') ||
-    combined.includes('maratona') ||
-    combined.includes('torneio') ||
-    combined.includes('inovac') ||
-    combined.includes('ideathon')
-  ) {
-    return 'Inovacao';
-  }
-
-  if (
-    combined.includes('simposio') ||
-    combined.includes('mesa redonda') ||
-    combined.includes('mesa-redonda') ||
-    combined.includes('feira') ||
-    combined.includes('exposi') ||
-    combined.includes('mostra') ||
-    combined.includes('congresso') ||
-    combined.includes('semana da comput') ||
-    combined.includes('encontro') ||
-    combined.includes('e.a.g.l.e')
-  ) {
-    return 'Simposios';
-  }
-
-  const cat = inferEventCategory(input);
-  if (cat === 'Workshop') return 'Workshop';
-  if (cat === 'Pesquisa') return 'Pesquisa';
-  if (cat === 'Extensão') return 'Extensao';
-  return 'Ensino';
-}
-
 export function getDivisionForXp(xp: number): DivisionDefinition {
   for (let i = DIVISIONS.length - 1; i >= 0; i--) {
     if (xp >= DIVISIONS[i].minXp) {
@@ -669,9 +543,6 @@ function computeRawStatsForUser(
     Extensão: 0,
     Workshop: 0,
   };
-  const stampEvidence: Partial<
-    Record<PassportAxisId, { eventTitle: string; stampedAt: string; horas: number }>
-  > = {};
 
   const resolveEventForCert = (c: Certificado) =>
     eventos.find(
@@ -689,26 +560,12 @@ function computeRawStatsForUser(
       atividadeTitulo: c.atividade_titulo,
       descricao: matchedEv?.descricao,
     });
-    const axis = inferPassportAxis({
-      categoria: matchedEv?.categoria,
-      tipo_evento: matchedEv?.tipo_evento,
-      titulo: c.evento_titulo || matchedEv?.titulo,
-      atividadeTitulo: c.atividade_titulo,
-      descricao: matchedEv?.descricao,
-    });
     const h = c.carga_horaria || matchedEv?.carga_horaria || 20;
     hoursByCategory[cat] += h;
     countByCategory[cat] += 1;
-    if (!stampEvidence[axis]) {
-      stampEvidence[axis] = {
-        eventTitle: c.evento_titulo || matchedEv?.titulo || 'Evento Certificado IFCE',
-        stampedAt: c.data_evento || new Date(c.data_emissao).toLocaleDateString('pt-BR'),
-        horas: h,
-      };
-    }
   });
 
-  // Uncertified confirmed attendances contribute 4h and also stamp the passport
+  // Uncertified confirmed attendances contribute 4h
   let remainingAttendanceBonusSlots = Math.max(0, confirmedAttendances.length - userCerts.length);
   confirmedAttendances.forEach((insc) => {
     const matchedEv = eventos.find(
@@ -719,13 +576,6 @@ function computeRawStatsForUser(
     );
     const cat = inferEventCategory({
       categoria: matchedEv?.categoria,
-      titulo: insc.evento_titulo || matchedEv?.titulo,
-      atividadeTitulo: insc.atividade_titulo,
-      descricao: matchedEv?.descricao,
-    });
-    const axis = inferPassportAxis({
-      categoria: matchedEv?.categoria,
-      tipo_evento: matchedEv?.tipo_evento,
       titulo: insc.evento_titulo || matchedEv?.titulo,
       atividadeTitulo: insc.atividade_titulo,
       descricao: matchedEv?.descricao,
@@ -743,17 +593,6 @@ function computeRawStatsForUser(
       }
       countByCategory[cat] += 1;
     }
-
-    if (!stampEvidence[axis]) {
-      stampEvidence[axis] = {
-        eventTitle: insc.evento_titulo || matchedEv?.titulo || 'Participação Confirmada',
-        stampedAt:
-          insc.frequencia_registrada_em
-            ? new Date(insc.frequencia_registrada_em).toLocaleDateString('pt-BR')
-            : insc.evento_data || 'Presente',
-        horas: matchedEv?.carga_horaria || 4,
-      };
-    }
   });
 
   concludedProposedEvents.forEach((ev) => {
@@ -762,17 +601,9 @@ function computeRawStatsForUser(
       participantEventKeys.has(`title:${ev.titulo.trim().toLowerCase()}`);
     if (alreadyCounted) return;
     const cat = inferEventCategory(ev);
-    const axis = inferPassportAxis(ev);
     const h = ev.carga_horaria || 20;
     hoursByCategory[cat] += h;
     countByCategory[cat] += 1;
-    if (!stampEvidence[axis]) {
-      stampEvidence[axis] = {
-        eventTitle: ev.titulo,
-        stampedAt: ev.data_formatada || 'Organização concluída',
-        horas: h,
-      };
-    }
   });
 
   const categoryHours: CategoryProgressItem[] = ACADEMIC_CATEGORIES.map((cat) => {
@@ -790,31 +621,6 @@ function computeRawStatsForUser(
       eventsCount: countByCategory[cat],
     };
   });
-
-  const stamps: PassportStamp[] = PASSPORT_AXES.map((axis) => {
-    const ev = stampEvidence[axis];
-    const meta = PASSPORT_AXIS_META[axis];
-    return {
-      axis,
-      categoria: meta.categoria,
-      label: meta.label,
-      title: meta.stampTitle,
-      subtitle: meta.stampSubtitle,
-      stamped: Boolean(ev),
-      eventTitle: ev?.eventTitle,
-      stampedAt: ev?.stampedAt,
-      horas: ev?.horas || 0,
-    };
-  });
-
-  const completedPassportCount = stamps.filter((s) => s.stamped).length;
-  const passport: AcademicPassportSummary = {
-    stamps,
-    completedCount: completedPassportCount,
-    totalCount: PASSPORT_AXES.length,
-    isJourneyComplete: completedPassportCount === PASSPORT_AXES.length,
-    totalHoras: horasComplementares,
-  };
 
   // Academic badges across 3 tracks
   const distinctCategoriesEngaged = ACADEMIC_CATEGORIES.filter(
@@ -969,19 +775,15 @@ function computeRawStatsForUser(
     categoryHours,
     badges,
     badgeFamilies,
-    passport,
   };
 }
 
-export const ROMAN_RANKS: Array<'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII' | 'VIII'> = [
+export const ROMAN_RANKS: Array<'I' | 'II' | 'III' | 'IV' | 'V'> = [
   'I',
   'II',
   'III',
   'IV',
   'V',
-  'VI',
-  'VII',
-  'VIII',
 ];
 
 function buildBadgeFamilies(metrics: {
@@ -1014,7 +816,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'hexagon',
       emblemType: 'quill',
       currentValue: metrics.certificadosLiberados,
-      thresholds: [1, 2, 3, 5, 7, 10, 14, 20],
+      thresholds: [1, 2, 4, 7, 12],
       formatReq: (t) => `${t} ${t === 1 ? 'certificado' : 'certificados'}`,
     },
     {
@@ -1026,7 +828,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'hexagon',
       emblemType: 'torch',
       currentValue: metrics.eventosConcluidos,
-      thresholds: [1, 2, 3, 5, 8, 12, 16, 24],
+      thresholds: [1, 2, 4, 7, 12],
       formatReq: (t) => `${t} ${t === 1 ? 'evento' : 'eventos'}`,
     },
     {
@@ -1038,7 +840,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'square',
       emblemType: 'helmet_cap',
       currentValue: metrics.attendanceAndStreak,
-      thresholds: [1, 2, 3, 5, 8, 11, 15, 20],
+      thresholds: [1, 3, 5, 8, 12],
       formatReq: (t) => `${t} ${t === 1 ? 'presença' : 'presenças'}`,
     },
     {
@@ -1050,32 +852,8 @@ function buildBadgeFamilies(metrics: {
       shape: 'circle',
       emblemType: 'book',
       currentValue: metrics.horasComplementares,
-      thresholds: [4, 12, 24, 40, 60, 90, 120, 160],
+      thresholds: [4, 16, 36, 60, 100],
       formatReq: (t) => `${t}h acumuladas`,
-    },
-    {
-      id: 'implacavel',
-      name: 'IMPLACÁVEL',
-      title: 'Implacável',
-      description: 'Ascensão contínua de experiência (XP) na jornada institucional.',
-      unitLabel: 'XP',
-      shape: 'circle',
-      emblemType: 'spartan',
-      currentValue: metrics.xpTotal,
-      thresholds: [150, 350, 700, 1300, 2100, 3200, 4500, 6000],
-      formatReq: (t) => `${t.toLocaleString('pt-BR')} XP`,
-    },
-    {
-      id: 'pesquisador',
-      name: 'PESQUISADOR',
-      title: 'Pesquisador',
-      description: 'Atuação destacada nos eixos de Pesquisa científica e Extensão.',
-      unitLabel: 'participações',
-      shape: 'hexagon',
-      emblemType: 'atom',
-      currentValue: metrics.scienceAndExtensionCount,
-      thresholds: [1, 2, 3, 5, 7, 9, 12, 16],
-      formatReq: (t) => `${t} ${t === 1 ? 'evento' : 'eventos'} P&E`,
     },
     {
       id: 'voz_ativa',
@@ -1086,7 +864,7 @@ function buildBadgeFamilies(metrics: {
       shape: 'square',
       emblemType: 'star_seal',
       currentValue: metrics.feedbackCount,
-      thresholds: [1, 2, 3, 5, 7, 10, 13, 18],
+      thresholds: [1, 2, 4, 6, 10],
       formatReq: (t) => `${t} ${t === 1 ? 'avaliação' : 'avaliações'}`,
     },
   ];

@@ -568,21 +568,21 @@ export const StudentCard: React.FC<StudentCardProps> = ({
 
       {/* Subtle Progress Strip + Division Ladder Toggle below the collectible card */}
       {showProgressFooter && (
-        <div className="bg-white/80 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-200/80 dark:border-white/10 iv-zenith-card p-3 shadow-xl shadow-slate-900/[0.04] dark:shadow-black/25 space-y-2">
+        <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300/90 dark:border-white/10 iv-zenith-card p-3 shadow-lg shadow-slate-900/[0.04] dark:shadow-black/25 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-slate-800 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-slate-100">
               {gamification.nextDivision
                 ? `Progresso para ${gamification.nextDivision.name}`
                 : 'Patente Máxima Alcançada'}
             </span>
-            <span className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+            <span className="font-mono font-bold tabular-nums text-emerald-800 dark:text-emerald-400">
               {gamification.nextDivision
                 ? `Faltam ${gamification.xpToNextDivision.toLocaleString('pt-BR')} XP`
                 : `${gamification.xpTotal.toLocaleString('pt-BR')} XP`}
             </span>
           </div>
 
-          <div className="w-full h-2.5 rounded-full bg-slate-200/90 dark:bg-slate-950/90 overflow-hidden p-0.5 border border-slate-300/60 dark:border-white/10">
+          <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-950/90 overflow-hidden p-0.5 border border-slate-300 dark:border-white/10">
             <div
               className={`relative h-full rounded-full bg-gradient-to-r ${division.progressBarColor} transition-all duration-700 ease-out shadow-[0_0_12px_rgba(16,185,129,0.35)]`}
               style={{ width: `${Math.max(6, gamification.progressPercent)}%` }}
@@ -594,7 +594,7 @@ export const StudentCard: React.FC<StudentCardProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-400">
             <span>
               {user.perfil === 'PROFESSOR'
                 ? '+150 XP por evento concluído (certificados emitidos)'
@@ -603,14 +603,14 @@ export const StudentCard: React.FC<StudentCardProps> = ({
             <button
               type="button"
               onClick={() => setShowDivisionsGuide((prev) => !prev)}
-              className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer shrink-0 transition-colors"
+              className="font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer shrink-0 transition-colors"
             >
               {showDivisionsGuide ? 'Ocultar divisões' : 'Ver 6 divisões'}
             </button>
           </div>
 
           {showDivisionsGuide && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-3 gap-2">
               {DIVISIONS.map((div) => {
                 const isCurrent = div.id === division.id;
                 return (
@@ -618,12 +618,12 @@ export const StudentCard: React.FC<StudentCardProps> = ({
                     key={div.id}
                     className={`p-2 rounded-xl border text-[11px] transition-colors ${
                       isCurrent
-                        ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold'
-                        : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-slate-600 dark:text-slate-300'
+                        ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200 font-bold'
+                        : 'border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-800 dark:text-slate-300'
                     }`}
                   >
                     <p className="truncate font-bold">{div.shortName}</p>
-                    <p className="text-[10px] opacity-80 tabular-nums">
+                    <p className="text-[10px] text-slate-600 dark:text-slate-400 tabular-nums">
                       {div.maxXp !== null
                         ? `${div.minXp.toLocaleString('pt-BR')}–${div.maxXp.toLocaleString('pt-BR')} XP`
                         : `${div.minXp.toLocaleString('pt-BR')}+ XP`}

@@ -76,7 +76,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
         <ThemeToggle compact />
       </div>
 
-      <div className="w-full max-w-md bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-6 sm:p-10 iv-fade-up">
+      <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-300 dark:border-slate-800/80 shadow-xl p-5 sm:p-10 iv-fade-up">
         <div className="flex justify-center mb-4">
           <Logo size="md" showText={false} />
         </div>
@@ -85,21 +85,21 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
         </h2>
 
         {resetToken && !success && (
-          <div className="mb-5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold border border-emerald-200 dark:border-emerald-800 flex items-center gap-2">
-            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="mb-5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold border border-emerald-300 dark:border-emerald-800 flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>Link de recuperação validado — defina sua nova senha abaixo.</span>
           </div>
         )}
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-semibold border border-red-200 dark:border-red-800">
+          <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-300 text-xs font-semibold border border-red-300 dark:border-red-800">
             {error}
           </div>
         )}
 
         {success ? (
-          <div className="p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 mb-6">
-            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          <div className="p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 mb-6">
+            <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             <span>Senha redefinida com sucesso! Redirecionando...</span>
           </div>
         ) : (
@@ -107,7 +107,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
             {!resetToken && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                     E-mail cadastrado
                   </label>
                   <input
@@ -116,13 +116,13 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seuemail@ifce.edu.br"
                     disabled={isLoading}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all shadow-2xs font-medium"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                     Código de recuperação (6 dígitos)
                   </label>
                   <input
@@ -133,7 +133,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="000000"
                     disabled={isLoading}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-center font-mono text-base font-bold tracking-[0.25em] text-slate-900 dark:text-white outline-none transition-all shadow-2xs"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-center font-mono text-base font-bold tracking-[0.25em] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all shadow-2xs"
                     required
                   />
                 </div>
@@ -141,7 +141,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
             )}
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 Nova senha
               </label>
               <input
@@ -150,13 +150,13 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
                 onChange={(e) => setNovaSenha(e.target.value)}
                 placeholder="••••••••"
                 disabled={isLoading}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all shadow-2xs font-medium"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 Confirmar nova senha
               </label>
               <input
@@ -165,7 +165,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
                 onChange={(e) => setConfirmarSenha(e.target.value)}
                 placeholder="••••••••"
                 disabled={isLoading}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all shadow-2xs font-medium"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium"
                 required
               />
             </div>
@@ -191,7 +191,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
           <button
             type="button"
             onClick={onGoToLogin}
-            className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            className="text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer"
           >
             Voltar para o login
           </button>

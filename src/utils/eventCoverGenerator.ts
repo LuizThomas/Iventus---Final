@@ -275,7 +275,7 @@ export function buildPersuasiveDescription(params: {
 O que você vai conquistar:
 • Vivência prática e atualização em ${params.categoria || 'Tecnologia e Ciência'} (${modLabel}).
 • Networking qualificado com docentes, organizadores e participantes do IFCE.
-• Certificado digital autenticado de ${ch} horas complementares e pontuação de XP no Passaporte Acadêmico.
+• Certificado digital autenticado de ${ch} horas complementares e pontuação de XP no seu perfil acadêmico.
 
 Garanta sua vaga agora mesmo e acelere sua trajetória no IFCE Iventus!`;
 }

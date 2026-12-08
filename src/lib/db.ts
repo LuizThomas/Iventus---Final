@@ -28,12 +28,24 @@ export function isPlaceholderUrl(url?: string): boolean {
   );
 }
 
+function findPrefixedPostgresUrl(): string | undefined {
+  const candidates = Object.entries(process.env)
+    .filter(
+      ([key, value]) =>
+        Boolean(value) &&
+        /^(?:DATABASE\d*|STORAGE\d*)_(?:DATABASE_URL|POSTGRES_URL|POSTGRES_PRISMA_URL)$/i.test(key)
+    )
+    .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }));
+  return candidates[0]?.[1];
+}
+
 const rawConnectionString =
   process.env.DATABASE_URL ||
   process.env.POSTGRES_URL ||
   process.env.POSTGRES_PRISMA_URL ||
   process.env.POSTGRES_URL_NON_POOLING ||
-  process.env.RENDER_DATABASE_URL;
+  process.env.RENDER_DATABASE_URL ||
+  findPrefixedPostgresUrl();
 
 export const sanitizedUrl = sanitizeConnectionString(rawConnectionString);
 export const isConfiguredWithRealDatabase = Boolean(sanitizedUrl && !isPlaceholderUrl(sanitizedUrl));

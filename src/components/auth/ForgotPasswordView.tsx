@@ -55,7 +55,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
         <ThemeToggle compact />
       </div>
 
-      <div className="w-full max-w-md bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-8 sm:p-10 text-center iv-fade-up">
+      <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-300 dark:border-slate-800/80 shadow-xl p-6 sm:p-10 text-center iv-fade-up">
         <div className="flex justify-center mb-5">
           <Logo size="md" showText={false} />
         </div>
@@ -64,12 +64,12 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
           Recuperar senha
         </h2>
 
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 max-w-xs mx-auto leading-relaxed">
+        <p className="text-xs text-slate-600 dark:text-slate-400 mb-6 max-w-xs mx-auto leading-relaxed">
           Digite seu e-mail cadastrado para receber o código e o link de recuperação de senha.
         </p>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-semibold border border-red-200 dark:border-red-800 flex items-center gap-2 text-left">
+          <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-300 text-xs font-semibold border border-red-300 dark:border-red-800 flex items-center gap-2 text-left">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -77,8 +77,8 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
 
         {sent ? (
           <div className="space-y-4 mb-6 text-left">
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-semibold flex items-start gap-2">
-              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-semibold flex items-start gap-2">
+              <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
               <span>{feedbackMsg}</span>
             </div>
 
@@ -106,7 +106,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 text-left">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 E-mail
               </label>
               <input
@@ -115,7 +115,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seuemail@ifce.edu.br"
                 disabled={isLoading}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all shadow-2xs font-medium"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium"
                 required
               />
             </div>
@@ -141,7 +141,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
           <button
             type="button"
             onClick={onGoToLogin}
-            className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            className="text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer"
           >
             Voltar para o login
           </button>

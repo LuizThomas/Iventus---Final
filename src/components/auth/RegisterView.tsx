@@ -303,14 +303,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           <ThemeToggle compact />
         </div>
 
-        <div className="w-full max-w-lg bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-6 sm:p-10 text-center iv-fade-up">
+        <div className="w-full max-w-lg bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-300 dark:border-slate-800/80 shadow-xl p-5 sm:p-10 text-center iv-fade-up">
           <div
             className={`mx-auto w-16 h-16 rounded-2xl border flex items-center justify-center mb-5 ${
               verifiedSession
                 ? 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400'
                 : isStudentFlow
-                ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-400'
-                : 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400'
+                ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-400'
+                : 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400'
             }`}
           >
             {verifiedSession ? (
@@ -330,7 +330,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               : 'Solicitação enviada para análise'}
           </h2>
 
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-md mx-auto mb-6">
+          <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-md mx-auto mb-6">
             {verifiedSession ? (
               <>
                 O endereço{' '}
@@ -351,29 +351,29 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             )}
           </p>
 
-          <div className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 text-left text-xs space-y-2.5 mb-6">
-            <div className="flex justify-between items-center gap-3 py-1 border-b border-slate-200/70 dark:border-slate-700">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Nome:</span>
-              <span className="font-bold text-slate-800 dark:text-slate-100 text-right truncate">
+          <div className="bg-slate-100/80 dark:bg-slate-800/70 rounded-2xl border border-slate-300 dark:border-slate-700 p-4 sm:p-5 text-left text-xs space-y-2.5 mb-6">
+            <div className="flex justify-between items-center gap-3 py-1 border-b border-slate-200 dark:border-slate-700">
+              <span className="text-slate-600 dark:text-slate-400 font-medium">Nome:</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100 text-right truncate">
                 {submittedState.nome}
               </span>
             </div>
-            <div className="flex justify-between items-center gap-3 py-1 border-b border-slate-200/70 dark:border-slate-700">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">E-mail:</span>
-              <span className="font-bold text-slate-800 dark:text-slate-100 text-right truncate">
+            <div className="flex justify-between items-center gap-3 py-1 border-b border-slate-200 dark:border-slate-700">
+              <span className="text-slate-600 dark:text-slate-400 font-medium">E-mail:</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100 text-right truncate">
                 {submittedState.email}
               </span>
             </div>
             {submittedState.matricula && (
-              <div className="flex justify-between items-center gap-3 py-1 border-b border-slate-200/70 dark:border-slate-700">
-                <span className="text-slate-500 dark:text-slate-400 font-medium">Registro:</span>
-                <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200">
+              <div className="flex justify-between items-center gap-3 py-1 border-b border-slate-200 dark:border-slate-700">
+                <span className="text-slate-600 dark:text-slate-400 font-medium">Registro:</span>
+                <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
                   {submittedState.matricula}
                 </span>
               </div>
             )}
             <div className="flex justify-between items-center gap-3 py-1">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Situação:</span>
+              <span className="text-slate-600 dark:text-slate-400 font-medium">Situação:</span>
               <span
                 className={`font-bold ${
                   verifiedSession
@@ -393,7 +393,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </div>
 
           {isStudentFlow && !verifiedSession && activeProvider === 'console_dev' && (
-            <div className="mb-5 p-3.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-xl text-left text-xs text-amber-900 dark:text-amber-200">
+            <div className="mb-5 p-3.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 rounded-xl text-left text-xs text-amber-900 dark:text-amber-200">
               <p className="font-bold mb-0.5">Ambiente local de desenvolvimento</p>
               <p className="text-[11px] leading-relaxed">
                 Nenhum provedor Brevo/SMTP está configurado localmente. O link de ativação e o código de 6 dígitos foram registrados no console do servidor para testes.
@@ -402,7 +402,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           )}
 
           {isStudentFlow && !verifiedSession && activePreviewUrl && (
-            <div className="mb-5 p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-xl text-left text-xs">
+            <div className="mb-5 p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 rounded-xl text-left text-xs">
               <a
                 href={activePreviewUrl}
                 target="_blank"
@@ -418,7 +418,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           {isStudentFlow && !verifiedSession && (
             <form
               onSubmit={handleVerifyCode}
-              className="mb-5 p-4 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl text-left space-y-3"
+              className="mb-5 p-4 bg-slate-100/80 dark:bg-slate-800/70 border border-slate-300 dark:border-slate-700 rounded-2xl text-left space-y-3"
             >
               <label
                 htmlFor="otp-register-code"
@@ -442,7 +442,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   }}
                   placeholder="000000"
                   disabled={isVerifyingCode}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-center font-mono text-base font-extrabold tracking-[0.35em] text-slate-900 dark:text-white bg-white dark:bg-slate-900 outline-none min-h-[44px]"
+                  className="flex-1 min-w-0 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-center font-mono text-base font-extrabold tracking-[0.35em] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-white dark:bg-slate-900 outline-none min-h-[44px]"
                 />
                 <button
                   type="submit"
@@ -551,14 +551,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         <ThemeToggle compact />
       </div>
 
-      <div className="w-full max-w-lg bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl p-6 sm:p-10 iv-fade-up">
+      <div className="w-full max-w-lg bg-white/95 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl border border-slate-300 dark:border-slate-800/80 shadow-xl p-5 sm:p-10 iv-fade-up">
         <div className="flex items-center gap-3 mb-6">
           <Logo size="md" showText={false} />
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 leading-tight">
               Criar sua conta
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Cadastro oficial no Sistema IFCE Iventus
             </p>
           </div>
@@ -566,10 +566,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
         {/* Profile Selector Segmented Control */}
         <div className="mb-5">
-          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+          <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-2">
             Tipo de Cadastro
           </label>
-          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700">
             <button
               type="button"
               onClick={() => {
@@ -578,8 +578,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               }}
               className={`py-2.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer min-h-[42px] ${
                 perfil === 'PARTICIPANTE'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-slate-300 dark:border-white/10 shadow-xs'
+                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200'
               }`}
             >
               <User className="w-4 h-4 shrink-0" />
@@ -593,15 +593,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               }}
               className={`py-2.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer min-h-[42px] ${
                 perfil === 'PROFESSOR'
-                  ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 border border-slate-300 dark:border-white/10 shadow-xs'
+                  : 'text-slate-700 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-200'
               }`}
             >
               <GraduationCap className="w-4 h-4 shrink-0" />
               <span>Professor</span>
             </button>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
             {perfil === 'PARTICIPANTE'
               ? 'Participantes recebem um e-mail de confirmação logo após o cadastro para ativar a conta.'
               : 'Solicitações de professores passam obrigatoriamente por análise e aprovação de um administrador.'}
@@ -609,15 +609,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         </div>
 
         {envWarning && (
-          <div className="mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 text-xs font-semibold border border-amber-200 dark:border-amber-800 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 text-xs font-semibold border border-amber-300 dark:border-amber-800 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-400 mt-0.5" />
             <div className="flex-1 leading-relaxed">{envWarning}</div>
           </div>
         )}
 
         {error && (
-          <div className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-semibold border border-red-200 dark:border-red-800 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400 mt-0.5" />
+          <div className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-300 text-xs font-semibold border border-red-300 dark:border-red-800 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-700 dark:text-red-400 mt-0.5" />
             <div className="flex-1 leading-relaxed">{error}</div>
           </div>
         )}
@@ -636,7 +636,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
               Nome completo
             </label>
             <input
@@ -645,13 +645,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               onChange={(e) => setNome(e.target.value)}
               placeholder="Ex: Maria Clara Oliveira"
               disabled={isSubmitting}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
               required
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
               {perfil === 'PROFESSOR' ? 'E-mail institucional' : 'E-mail acadêmico ou pessoal'}
             </label>
             <input
@@ -662,14 +662,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 perfil === 'PROFESSOR' ? 'docente@ifce.edu.br' : 'aluno@aluno.ifce.edu.br'
               }
               disabled={isSubmitting}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 {perfil === 'PROFESSOR' ? 'SIAPE / Matrícula' : 'Matrícula (opcional)'}
               </label>
               <input
@@ -678,12 +678,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 onChange={(e) => setMatricula(e.target.value)}
                 placeholder={perfil === 'PROFESSOR' ? 'Ex: DOC-4510' : 'Ex: 2026101234'}
                 disabled={isSubmitting}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 Telefone / WhatsApp
               </label>
               <input
@@ -692,14 +692,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 onChange={(e) => setTelefone(e.target.value)}
                 placeholder="(88) 99999-9999"
                 disabled={isSubmitting}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
               />
             </div>
           </div>
 
           {perfil === 'PROFESSOR' && (
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 Área de Atuação / Disciplinas Ministradas
               </label>
               <input
@@ -708,7 +708,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 onChange={(e) => setMaterias(e.target.value)}
                 placeholder="Ex: Engenharia de Software, Sistemas Distribuídos"
                 disabled={isSubmitting}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
                 required
               />
             </div>
@@ -716,7 +716,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 Senha (mín. 6 caracteres)
               </label>
               <input
@@ -725,13 +725,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 onChange={(e) => setSenha(e.target.value)}
                 placeholder="••••••••"
                 disabled={isSubmitting}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
                 Confirmar senha
               </label>
               <input
@@ -740,13 +740,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 onChange={(e) => setConfirmarSenha(e.target.value)}
                 placeholder="••••••••"
                 disabled={isSubmitting}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-800 dark:text-slate-100 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none transition-all font-medium disabled:opacity-60 min-h-[42px]"
                 required
               />
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+          <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/50 border border-slate-300 dark:border-slate-700/80 space-y-1.5">
             <div className="flex items-start gap-2.5">
               <input
                 type="checkbox"
@@ -755,17 +755,17 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 onChange={(e) => setTermosAceitos(e.target.checked)}
                 disabled={isSubmitting}
                 aria-describedby="termos-lgpd-hint"
-                className="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-300 dark:border-slate-700 focus:ring-emerald-500 cursor-pointer shrink-0"
+                className="mt-0.5 w-4 h-4 rounded text-emerald-600 border-slate-400 dark:border-slate-700 focus:ring-emerald-500 cursor-pointer shrink-0"
               />
               <label
                 htmlFor="termos"
-                className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed cursor-pointer"
+                className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed cursor-pointer"
               >
                 Li e concordo com os{' '}
                 <button
                   type="button"
                   onClick={() => openLegalDocumentModal('termos')}
-                  className="text-emerald-700 dark:text-emerald-400 font-bold underline underline-offset-2 hover:text-emerald-800 dark:hover:text-emerald-300 cursor-pointer"
+                  className="text-emerald-800 dark:text-emerald-400 font-bold underline underline-offset-2 hover:text-emerald-900 dark:hover:text-emerald-300 cursor-pointer"
                 >
                   Termos de Uso
                 </button>{' '}
@@ -773,7 +773,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 <button
                   type="button"
                   onClick={() => openLegalDocumentModal('privacidade')}
-                  className="text-emerald-700 dark:text-emerald-400 font-bold underline underline-offset-2 hover:text-emerald-800 dark:hover:text-emerald-300 cursor-pointer"
+                  className="text-emerald-800 dark:text-emerald-400 font-bold underline underline-offset-2 hover:text-emerald-900 dark:hover:text-emerald-300 cursor-pointer"
                 >
                   Política de Privacidade (LGPD)
                 </button>{' '}
@@ -782,7 +782,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </div>
             <p
               id="termos-lgpd-hint"
-              className="pl-6 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed"
+              className="pl-6 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
             >
               Seus dados acadêmicos (nome, e-mail e matrícula) são tratados exclusivamente para gestão de eventos, controle de presença e emissão/validação de certificados.
             </p>
@@ -812,13 +812,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-600 dark:text-slate-400">
+        <p className="mt-6 text-center text-xs text-slate-700 dark:text-slate-400">
           Já possui uma conta?{' '}
           <button
             type="button"
             onClick={onGoToLogin}
             disabled={isSubmitting}
-            className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            className="font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer"
           >
             Entrar
           </button>
