@@ -209,7 +209,7 @@ export async function bootstrapFirstAdmin(input: {
   const nome = input.nome ? input.nome.trim() : '';
   const email = input.email ? input.email.trim().toLowerCase() : '';
   const senha = input.senha ? input.senha.trim() : '';
-  const matricula = input.matricula ? input.matricula.trim() : 'ADM-001';
+  const matricula = input.matricula?.trim() || null;
 
   if (nome.length < 3) {
     const err = new Error('O nome do administrador deve ter no mínimo 3 caracteres.');
@@ -319,17 +319,11 @@ export async function registerUser(input: RegisterInput): Promise<RegisterResult
     throw err;
   }
 
-  let matricula = input.matricula ? input.matricula.trim() : null;
+  const matricula = input.matricula && input.matricula.trim() ? input.matricula.trim() : null;
   if (matricula && matricula.length > 40) {
     const err = new Error('A matrícula / SIAPE deve ter no máximo 40 caracteres.');
     (err as any).statusCode = 400;
     throw err;
-  }
-
-  const isAutoMatricula = !matricula;
-  if (!matricula) {
-    const randomSuffix = crypto.randomInt(100000, 999999);
-    matricula = perfil === 'PARTICIPANTE' ? `20261${randomSuffix}` : `DOC-${randomSuffix}`;
   }
 
   const senhaHash = await bcrypt.hash(senha, 10);
@@ -347,7 +341,7 @@ export async function registerUser(input: RegisterInput): Promise<RegisterResult
       const txResult = await withTransaction(async (client) => {
         const existingUserResult = await client.query(
           'SELECT id_usuario, email, matricula, perfil, status_conta FROM usuario WHERE LOWER(email) = LOWER($1) OR ($2::text IS NOT NULL AND LOWER(matricula) = LOWER($2))',
-          [email, isAutoMatricula ? null : matricula]
+          [email, matricula]
         );
 
         if (existingUserResult.rows.length > 0) {
@@ -367,18 +361,6 @@ export async function registerUser(input: RegisterInput): Promise<RegisterResult
           (error as any).statusCode = 409;
           (error as any).errorCode = errorCode;
           throw error;
-        }
-
-        // Ensure auto-generated matricula cannot collide
-        if (isAutoMatricula) {
-          const matCheck = await client.query(
-            'SELECT 1 FROM usuario WHERE LOWER(matricula) = LOWER($1) LIMIT 1',
-            [matricula]
-          );
-          if (matCheck.rows.length > 0) {
-            const retrySuffix = crypto.randomInt(1000000, 9999999);
-            matricula = perfil === 'PARTICIPANTE' ? `2026${retrySuffix}` : `DOC-${retrySuffix}`;
-          }
         }
 
         const insertSQL = `

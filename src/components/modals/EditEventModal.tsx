@@ -26,7 +26,19 @@ import {
 import { inferEventCategory } from '../../utils/gamification';
 import { EVENT_THEMES, EVENT_TYPES, inferEventType } from '../../utils/eventThemes';
 import { generateEventCoverDataUrl } from '../../utils/eventCoverGenerator';
-import { getRetentionCountdownLabel } from '../../utils/eventHelpers';
+import {
+  buildFortalezaIsoTimestamp,
+  formatIsoDateRangeToBr,
+  formatIsoDateToBr,
+  formatTimeRange,
+  getFortalezaDateTimeParts,
+  getRetentionCountdownLabel,
+  getTodayIsoDateInFortaleza,
+  parseDateRangeFromText,
+  parseRawTimestampInFortaleza,
+  parseTimeRangeFromText,
+} from '../../utils/eventHelpers';
+import { ConfirmModal } from '../common/ConfirmModal';
 
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
 const MAX_IMAGE_BYTES = Math.floor(1.4 * 1024 * 1024);
@@ -34,13 +46,21 @@ const MAX_IMAGE_BYTES = Math.floor(1.4 * 1024 * 1024);
 interface SubatividadeEditRow {
   id_atividade?: number;
   titulo: string;
-  dia: string;
-  horario: string;
+  diaIso: string;
+  legacyDia: string;
+  horaInicio: string;
+  horaFim: string;
   conta_percentual: boolean;
 }
 
 export type EditEventPayload = Partial<Evento> & {
-  subatividades?: SubatividadeEditRow[];
+  subatividades?: Array<{
+    id_atividade?: number;
+    titulo: string;
+    dia: string;
+    horario: string;
+    conta_percentual: boolean;
+  }>;
 };
 
 interface EditEventModalProps {
@@ -73,14 +93,16 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
   const [modalTab, setModalTab] = useState<'dados' | 'logs'>(initialTab);
   const [nome, setNome] = useState('');
   const [local, setLocal] = useState('');
-  const [data, setData] = useState('');
-  const [horario, setHorario] = useState('');
+  const [startDate, setStartDate] = useState<string>(() => getTodayIsoDateInFortaleza());
+  const [endDate, setEndDate] = useState<string>(() => getTodayIsoDateInFortaleza());
+  const [startTime, setStartTime] = useState<string>('08:00');
+  const [endTime, setEndTime] = useState<string>('18:00');
   const [descricao, setDescricao] = useState('');
   const [status, setStatus] = useState<StatusEvento>('PUBLICADO');
   const [tipoEvento, setTipoEvento] = useState<TipoEvento>('Palestra');
   const [categoria, setCategoria] = useState<CategoriaEvento>('Pesquisa');
-  const [cargaHoraria, setCargaHoraria] = useState<number>(20);
-  const [limiteVagas, setLimiteVagas] = useState<number>(100);
+  const [cargaHorariaInput, setCargaHorariaInput] = useState<string>('20');
+  const [limiteVagasInput, setLimiteVagasInput] = useState<string>('100');
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [coverVariant, setCoverVariant] = useState(0);
 
@@ -95,7 +117,8 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
   const [imageError, setImageError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [pendingStatusChange, setPendingStatusChange] = useState<'ENCERRADO' | 'CANCELADO' | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
@@ -103,14 +126,34 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
       setModalTab(initialTab);
       setNome(evento.titulo);
       setLocal(evento.local);
-      setData(evento.data_formatada || evento.data_inicio);
-      setHorario(evento.horario_formatado || '13:00h - 15:00h');
+
+      const parsedRange = parseDateRangeFromText(evento.data_formatada || '');
+      const rawStartMs = parseRawTimestampInFortaleza(evento.data_inicio);
+      const rawEndMs = parseRawTimestampInFortaleza(evento.data_fim);
+      const fallbackStartIso =
+        rawStartMs !== null ? getFortalezaDateTimeParts(rawStartMs).isoDate : getTodayIsoDateInFortaleza();
+      const fallbackEndIso =
+        rawEndMs !== null ? getFortalezaDateTimeParts(rawEndMs).isoDate : fallbackStartIso;
+
+      const resolvedStartDate = parsedRange.startIso || fallbackStartIso;
+      const resolvedEndDate = parsedRange.endIso || fallbackEndIso || resolvedStartDate;
+      setStartDate(resolvedStartDate);
+      setEndDate(resolvedEndDate < resolvedStartDate ? resolvedStartDate : resolvedEndDate);
+
+      const parsedTimes = parseTimeRangeFromText(evento.horario_formatado || '');
+      const fallbackStartTime =
+        rawStartMs !== null ? getFortalezaDateTimeParts(rawStartMs).hhmm : '08:00';
+      const fallbackEndTime =
+        rawEndMs !== null ? getFortalezaDateTimeParts(rawEndMs).hhmm : '18:00';
+      setStartTime(parsedTimes.startTime || fallbackStartTime);
+      setEndTime(parsedTimes.endTime || fallbackEndTime);
+
       setDescricao(evento.descricao);
       setStatus(evento.status);
       setTipoEvento(inferEventType(evento));
       setCategoria(inferEventCategory(evento));
-      setCargaHoraria(evento.carga_horaria || 20);
-      setLimiteVagas(evento.limite_vagas || 100);
+      setCargaHorariaInput(String(evento.carga_horaria || 20));
+      setLimiteVagasInput(String(evento.limite_vagas || 100));
       setBannerUrl(evento.banner_url || null);
       setCoOrganizadoresIds(evento.co_organizadores_ids || []);
       setEmiteCertificado(evento.emite_certificado !== false);
@@ -118,20 +161,27 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
 
       const evActs = atividades.filter((a) => a.id_evento === evento.id_evento);
       setSubatividades(
-        evActs.map((a) => ({
-          id_atividade: a.id_atividade,
-          titulo: a.titulo,
-          dia: a.dia || evento.data_formatada || 'A definir',
-          horario: a.horario || evento.horario_formatado || '08:00h - 18:00h',
-          conta_percentual: a.conta_percentual !== false,
-        }))
+        evActs.map((a) => {
+          const actRange = parseDateRangeFromText(a.dia || '');
+          const actTimes = parseTimeRangeFromText(a.horario || '');
+          return {
+            id_atividade: a.id_atividade,
+            titulo: a.titulo,
+            diaIso: actRange.startIso || resolvedStartDate,
+            legacyDia: a.dia || evento.data_formatada || '',
+            horaInicio: actTimes.startTime || parsedTimes.startTime || fallbackStartTime,
+            horaFim: actTimes.endTime || parsedTimes.endTime || fallbackEndTime,
+            conta_percentual: a.conta_percentual !== false,
+          };
+        })
       );
 
       setLoadedLogs(logs.filter((l) => l.id_evento === evento.id_evento));
       setImageError(null);
       setFormError(null);
       setIsSubmitting(false);
-      setConfirmDelete(false);
+      setConfirmDeleteOpen(false);
+      setPendingStatusChange(null);
       setIsDeleting(false);
     }
   }, [evento, isOpen, initialTab]);
@@ -157,14 +207,24 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen && !isSubmitting && !isDeleting) onClose();
+      if (
+        e.key === 'Escape' &&
+        isOpen &&
+        !isSubmitting &&
+        !isDeleting &&
+        !confirmDeleteOpen &&
+        !pendingStatusChange
+      ) {
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, isSubmitting, isDeleting, onClose]);
+  }, [isOpen, isSubmitting, isDeleting, confirmDeleteOpen, pendingStatusChange, onClose]);
 
   if (!isOpen || !evento || typeof document === 'undefined') return null;
 
+  const cargaHoraria = Math.max(1, Math.min(200, Math.round(Number(cargaHorariaInput) || 20)));
   const selectableOrganizers = availableOrganizers.filter(
     (u) => u.id_usuario !== evento.id_organizador
   );
@@ -186,8 +246,10 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
       ...prev,
       {
         titulo: '',
-        dia: data.trim() || 'Dia 1',
-        horario: horario.trim() || '08:00h - 10:00h',
+        diaIso: startDate || getTodayIsoDateInFortaleza(),
+        legacyDia: '',
+        horaInicio: startTime || '08:00',
+        horaFim: endTime || '10:00',
         conta_percentual: true,
       },
     ]);
@@ -206,20 +268,66 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
     setSubatividades((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const handleRequestStatusSelect = (targetStatus: StatusEvento) => {
+    if (targetStatus === status) return;
+    if (
+      (targetStatus === 'ENCERRADO' || targetStatus === 'CANCELADO') &&
+      status !== targetStatus
+    ) {
+      setPendingStatusChange(targetStatus);
+      return;
+    }
+    setStatus(targetStatus);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+
+    const effectiveEndDate = endDate || startDate;
+    if (!startDate) {
+      setFormError('Selecione a data de início do evento.');
+      return;
+    }
+    if (effectiveEndDate < startDate) {
+      setFormError('A data de término não pode ser anterior à data de início.');
+      return;
+    }
+    if (!startTime || !endTime) {
+      setFormError('Selecione os horários de início e término.');
+      return;
+    }
+    if (effectiveEndDate === startDate && endTime <= startTime) {
+      setFormError('No mesmo dia, a hora de término deve ser posterior à hora de início.');
+      return;
+    }
+
+    const parsedHours = Number(cargaHorariaInput);
+    if (!cargaHorariaInput.trim() || !Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 200) {
+      setFormError('A carga horária deve estar entre 1h e 200h.');
+      return;
+    }
+    const parsedVagas = Number(limiteVagasInput);
+    if (!limiteVagasInput.trim() || !Number.isFinite(parsedVagas) || parsedVagas < 5 || parsedVagas > 5000) {
+      setFormError('O limite de vagas deve estar entre 5 e 5.000.');
+      return;
+    }
 
     setIsSubmitting(true);
     setFormError(null);
     setImageError(null);
 
+    const formattedData = formatIsoDateRangeToBr(startDate, effectiveEndDate);
+    const formattedHorario = formatTimeRange(startTime, endTime);
+    const dataInicioIso = buildFortalezaIsoTimestamp(startDate, startTime);
+    const dataFimIso = buildFortalezaIsoTimestamp(effectiveEndDate, endTime);
+
     const validSubs = subatividades
       .map((s) => ({
         id_atividade: s.id_atividade,
         titulo: s.titulo.trim(),
-        dia: s.dia.trim() || data.trim() || 'A definir',
-        horario: s.horario.trim() || horario.trim() || '08:00h - 18:00h',
+        dia: s.diaIso ? formatIsoDateToBr(s.diaIso) : s.legacyDia || formattedData,
+        horario: formatTimeRange(s.horaInicio || startTime, s.horaFim || endTime) || formattedHorario,
         conta_percentual: s.conta_percentual,
       }))
       .filter((s) => s.titulo.length >= 2);
@@ -228,14 +336,17 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
       await onSave(evento.id_evento, {
         titulo: nome.trim(),
         local: local.trim(),
-        data_formatada: data.trim(),
-        horario_formatado: horario.trim(),
+        data_inicio: dataInicioIso,
+        data_fim: dataFimIso,
+        fim_inscricoes: dataInicioIso,
+        data_formatada: formattedData,
+        horario_formatado: formattedHorario,
         descricao: descricao.trim(),
         status,
         categoria,
         tipo_evento: tipoEvento,
-        carga_horaria: Math.max(1, Math.min(200, Number(cargaHoraria) || 20)),
-        limite_vagas: Math.max(5, Math.min(5000, Number(limiteVagas) || 100)),
+        carga_horaria: Math.max(1, Math.min(200, Math.round(parsedHours))),
+        limite_vagas: Math.max(5, Math.min(5000, Math.round(parsedVagas))),
         banner_url: bannerUrl,
         co_organizadores_ids: coOrganizadoresIds,
         emite_certificado: emiteCertificado,
@@ -511,7 +622,7 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                 <div className="grid grid-cols-1 gap-2">
                   <button
                     type="button"
-                    onClick={() => setStatus('PUBLICADO')}
+                    onClick={() => handleRequestStatusSelect('PUBLICADO')}
                     className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all cursor-pointer min-h-[40px] border ${
                       status === 'PUBLICADO'
                         ? 'bg-[#16a34a] text-white border-[#15803d]'
@@ -522,7 +633,7 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStatus('ENCERRADO')}
+                    onClick={() => handleRequestStatusSelect('ENCERRADO')}
                     className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all cursor-pointer min-h-[40px] border ${
                       status === 'ENCERRADO'
                         ? 'bg-amber-600 text-white border-amber-700'
@@ -533,7 +644,7 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStatus('CANCELADO')}
+                    onClick={() => handleRequestStatusSelect('CANCELADO')}
                     className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all cursor-pointer min-h-[40px] border ${
                       status === 'CANCELADO'
                         ? 'bg-red-600 text-white border-red-700'
@@ -600,54 +711,15 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
 
               {canDelete && onDelete && (
                 <div className="pt-4 border-t border-slate-200 dark:border-white/10">
-                  {!confirmDelete ? (
-                    <button
-                      type="button"
-                      disabled={isSubmitting || isDeleting}
-                      onClick={() => setConfirmDelete(true)}
-                      className="w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all cursor-pointer min-h-[40px] border border-red-300 dark:border-red-800/80 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-800 dark:text-red-300 flex items-center justify-center gap-1.5 disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Excluir Evento Permanentemente</span>
-                    </button>
-                  ) : (
-                    <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 space-y-2.5">
-                      <p className="text-[11px] font-semibold text-red-900 dark:text-red-200 leading-snug">
-                        Excluir este evento removerá permanentemente todas as inscrições, frequências e feedbacks vinculados. Confirmar?
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={isDeleting}
-                          onClick={() => setConfirmDelete(false)}
-                          className="py-2 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                        >
-                          Manter
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isDeleting}
-                          onClick={async () => {
-                            setIsDeleting(true);
-                            setFormError(null);
-                            try {
-                              await onDelete(evento.id_evento);
-                              onClose();
-                            } catch (err: any) {
-                              setFormError(err?.message || 'Não foi possível excluir o evento.');
-                              setConfirmDelete(false);
-                            } finally {
-                              setIsDeleting(false);
-                            }
-                          }}
-                          className="py-2 px-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
-                        >
-                          {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                          <span>{isDeleting ? 'Excluindo...' : 'Excluir'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    disabled={isSubmitting || isDeleting}
+                    onClick={() => setConfirmDeleteOpen(true)}
+                    className="w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all cursor-pointer min-h-[40px] border border-red-300 dark:border-red-800/80 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-800 dark:text-red-300 flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Excluir Evento Permanentemente</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -681,33 +753,77 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                    Data
-                  </label>
-                  <input
-                    type="text"
-                    value={data}
-                    onChange={(e) => setData(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px]"
-                    required
-                  />
+              <div className="p-3.5 rounded-2xl bg-slate-50/85 dark:bg-slate-800/45 border border-slate-300 dark:border-white/10 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    Agenda Oficial (Calendário e Relógio · Horário de Fortaleza)
+                  </span>
+                  <span className="text-[11px] font-mono font-semibold text-emerald-800 dark:text-emerald-400">
+                    {formatIsoDateRangeToBr(startDate, endDate)} · {formatTimeRange(startTime, endTime)}
+                  </span>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                    Horário
-                  </label>
-                  <input
-                    type="text"
-                    value={horario}
-                    onChange={(e) => setHorario(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 text-sm text-slate-900 dark:text-slate-100 outline-none transition-all font-medium min-h-[44px]"
-                    required
-                  />
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Data de Início
+                    </label>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => {
+                        const nextStart = e.target.value;
+                        setStartDate(nextStart);
+                        if (!endDate || endDate < nextStart) setEndDate(nextStart);
+                      }}
+                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark] outline-none transition-all min-h-[44px]"
+                      required
+                    />
+                  </div>
 
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Data de Término
+                    </label>
+                    <input
+                      type="date"
+                      min={startDate}
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value || startDate)}
+                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark] outline-none transition-all min-h-[44px]"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Hora de Início
+                    </label>
+                    <input
+                      type="time"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark] outline-none transition-all min-h-[44px]"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Hora de Término
+                    </label>
+                    <input
+                      type="time"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark] outline-none transition-all min-h-[44px]"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                     Categoria Acadêmica
@@ -724,33 +840,32 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate">
-                      Carga (h)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={200}
-                      value={cargaHoraria}
-                      onChange={(e) => setCargaHoraria(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
-                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate">
-                      Vagas
-                    </label>
-                    <input
-                      type="number"
-                      min={5}
-                      max={5000}
-                      value={limiteVagas}
-                      onChange={(e) => setLimiteVagas(Math.max(5, Math.min(5000, Number(e.target.value) || 5)))}
-                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate">
+                    Carga Horária (h)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={cargaHorariaInput}
+                    onChange={(e) => setCargaHorariaInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 truncate">
+                    Limite de Vagas
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={5000}
+                    value={limiteVagasInput}
+                    onChange={(e) => setLimiteVagasInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 outline-none transition-all min-h-[44px]"
+                  />
                 </div>
               </div>
 
@@ -869,22 +984,31 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
                           value={sub.titulo}
                           onChange={(e) => handleUpdateSubatividade(idx, { titulo: e.target.value })}
                           placeholder={`Nome da subatividade #${idx + 1}`}
-                          className="md:col-span-5 px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-600"
+                          className="md:col-span-4 px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none focus:border-emerald-600"
                         />
                         <input
-                          type="text"
-                          value={sub.dia}
-                          onChange={(e) => handleUpdateSubatividade(idx, { dia: e.target.value })}
-                          placeholder="Dia (ex: 20/10/2026)"
-                          className="md:col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600"
+                          type="date"
+                          value={sub.diaIso}
+                          onChange={(e) => handleUpdateSubatividade(idx, { diaIso: e.target.value })}
+                          aria-label={`Data da subatividade ${idx + 1}`}
+                          className="md:col-span-2 px-2.5 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 [color-scheme:light] dark:[color-scheme:dark] outline-none focus:border-emerald-600"
                         />
-                        <input
-                          type="text"
-                          value={sub.horario}
-                          onChange={(e) => handleUpdateSubatividade(idx, { horario: e.target.value })}
-                          placeholder="Horário"
-                          className="md:col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 placeholder:text-slate-500 outline-none focus:border-emerald-600"
-                        />
+                        <div className="md:col-span-3 grid grid-cols-2 gap-1.5">
+                          <input
+                            type="time"
+                            value={sub.horaInicio}
+                            onChange={(e) => handleUpdateSubatividade(idx, { horaInicio: e.target.value })}
+                            aria-label={`Início da subatividade ${idx + 1}`}
+                            className="px-2 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 [color-scheme:light] dark:[color-scheme:dark] outline-none focus:border-emerald-600"
+                          />
+                          <input
+                            type="time"
+                            value={sub.horaFim}
+                            onChange={(e) => handleUpdateSubatividade(idx, { horaFim: e.target.value })}
+                            aria-label={`Término da subatividade ${idx + 1}`}
+                            className="px-2 py-2 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-200 [color-scheme:light] dark:[color-scheme:dark] outline-none focus:border-emerald-600"
+                          />
+                        </div>
                         <div className="md:col-span-3 flex items-center justify-between gap-2 px-1">
                           <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer min-w-0">
                             <input
@@ -954,6 +1078,59 @@ export const EditEventModal: React.FC<EditEventModalProps> = ({
               </div>
             </div>
           </form>
+        )}
+
+        <ConfirmModal
+          isOpen={Boolean(pendingStatusChange)}
+          title={
+            pendingStatusChange === 'CANCELADO'
+              ? 'Confirmar cancelamento do evento?'
+              : 'Confirmar encerramento do evento?'
+          }
+          description={
+            pendingStatusChange === 'CANCELADO'
+              ? 'Ao salvar este status, novas inscrições serão bloqueadas e a janela automática de retenção por 7 dias será iniciada.'
+              : 'Ao encerrar o evento, novas inscrições serão fechadas e o prazo de retenção por 7 dias passará a contar após salvar.'
+          }
+          highlightLabel={evento.titulo}
+          confirmLabel={
+            pendingStatusChange === 'CANCELADO' ? 'Marcar como Cancelado' : 'Marcar como Encerrado'
+          }
+          variant={pendingStatusChange === 'CANCELADO' ? 'danger' : 'warning'}
+          onCancel={() => setPendingStatusChange(null)}
+          onConfirm={() => {
+            if (pendingStatusChange) {
+              setStatus(pendingStatusChange);
+              setPendingStatusChange(null);
+            }
+          }}
+        />
+
+        {onDelete && (
+          <ConfirmModal
+            isOpen={confirmDeleteOpen}
+            title="Excluir evento permanentemente?"
+            description="Esta ação é irreversível e removerá todas as inscrições, frequências e feedbacks vinculados a este evento."
+            highlightLabel={evento.titulo}
+            confirmLabel="Excluir Permanentemente"
+            variant="danger"
+            isLoading={isDeleting}
+            onCancel={() => setConfirmDeleteOpen(false)}
+            onConfirm={async () => {
+              setIsDeleting(true);
+              setFormError(null);
+              try {
+                await onDelete(evento.id_evento);
+                setConfirmDeleteOpen(false);
+                onClose();
+              } catch (err: any) {
+                setFormError(err?.message || 'Não foi possível excluir o evento.');
+                setConfirmDeleteOpen(false);
+              } finally {
+                setIsDeleting(false);
+              }
+            }}
+          />
         )}
       </div>
     </div>,

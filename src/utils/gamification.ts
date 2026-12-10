@@ -127,6 +127,7 @@ export interface GamificationSummary {
   level: number;
   xpInLevel: number;
   xpPerLevel: number;
+  xpToNextLevel: number;
   levelProgressPercent: number;
   division: DivisionDefinition;
   nextDivision: DivisionDefinition | null;
@@ -1123,6 +1124,7 @@ export function calculateUserGamification(
   const nextDivision = getNextDivision(division);
   const level = Math.floor(stats.xpTotal / XP_PER_LEVEL) + 1;
   const xpInLevel = stats.xpTotal % XP_PER_LEVEL;
+  const xpToNextLevel = Math.max(0, XP_PER_LEVEL - xpInLevel);
   const levelProgressPercent = Math.round((xpInLevel / XP_PER_LEVEL) * 100);
 
   let progressPercent = 100;
@@ -1152,6 +1154,7 @@ export function calculateUserGamification(
     level,
     xpInLevel,
     xpPerLevel: XP_PER_LEVEL,
+    xpToNextLevel,
     levelProgressPercent,
     division,
     nextDivision,

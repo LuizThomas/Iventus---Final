@@ -142,7 +142,7 @@ export const CertificateValidatorView: React.FC<CertificateValidatorViewProps> =
                     Matrícula Acadêmica:
                   </span>
                   <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-200">
-                    {resultado.participante_matricula || 'N/A'}
+                    {resultado.participante_matricula || 'Não informada'}
                   </span>
                 </div>
                 <div>

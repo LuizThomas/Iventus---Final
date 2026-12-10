@@ -287,7 +287,7 @@ export const CardBadgePickerModal: React.FC<CardBadgePickerModalProps> = ({
                           </span>
                         ) : (
                           <span className="text-[10px] font-mono font-bold text-slate-700 dark:text-slate-400 shrink-0">
-                            {fam.unlockedRank}/8
+                            {fam.unlockedRank}/{fam.ranks.length}
                           </span>
                         )}
                       </div>

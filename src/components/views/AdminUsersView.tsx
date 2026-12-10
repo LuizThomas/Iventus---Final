@@ -23,6 +23,7 @@ import {
   MailCheck,
   MailWarning,
 } from 'lucide-react';
+import { ConfirmModal } from '../common/ConfirmModal';
 
 interface AdminUsersViewProps {
   usuarios: Usuario[];
@@ -61,6 +62,12 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     nextRole: PerfilUsuario;
   } | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [modalValidationError, setModalValidationError] = useState<string | null>(null);
+  const [pendingUserGovernance, setPendingUserGovernance] = useState<{
+    kind: 'approve_prof' | 'reject_prof' | 'suspend' | 'reactivate';
+    user: Usuario;
+    reason?: string;
+  } | null>(null);
   const [isProcessingId, setIsProcessingId] = useState<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -168,6 +175,31 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     } finally {
       setIsProcessingId(null);
     }
+  };
+
+  const requestRejectProfessor = (prof: Usuario) => {
+    const cleanReason = rejectionReason.trim();
+    if (cleanReason.length < 3) {
+      setModalValidationError('Informe um motivo com pelo menos 3 caracteres antes de rejeitar.');
+      return;
+    }
+    setModalValidationError(null);
+    setPendingUserGovernance({ kind: 'reject_prof', user: prof, reason: cleanReason });
+  };
+
+  const confirmGovernanceAction = async () => {
+    if (!pendingUserGovernance) return;
+    const { kind, user, reason } = pendingUserGovernance;
+    if (kind === 'approve_prof') {
+      await handleProfessorAction(user, 'APROVAR');
+    } else if (kind === 'reject_prof') {
+      await handleProfessorAction(user, 'RECUSAR', reason);
+    } else if (kind === 'suspend') {
+      await handleGeneralStatusChange(user, 'RECUSADO');
+    } else if (kind === 'reactivate') {
+      await handleGeneralStatusChange(user, 'ATIVO');
+    }
+    setPendingUserGovernance(null);
   };
 
   const formatRoleLabel = (perfil: PerfilUsuario): string => {
@@ -522,7 +554,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleProfessorAction(prof, 'APROVAR')}
+                            onClick={() => setPendingUserGovernance({ kind: 'approve_prof', user: prof })}
                             className="py-2 bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] disabled:opacity-60"
                           >
                             <Check className="w-4 h-4" />
@@ -534,6 +566,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                             onClick={() => {
                               setSelectedProfessor(prof);
                               setRejectionReason('');
+                              setModalValidationError(null);
                             }}
                             className="py-2 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-800 dark:text-red-300 border border-red-300 dark:border-red-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] disabled:opacity-60"
                           >
@@ -587,7 +620,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                               {prof.nome}
                             </p>
                             <p className="text-xs text-slate-600 dark:text-slate-400">
-                              {prof.email} · {prof.matricula || 'Sem registro'}
+                              {prof.email} · {prof.matricula || 'Não informado'}
                             </p>
                           </td>
                           <td className="px-5 py-3.5 text-xs text-slate-800 dark:text-slate-300 max-w-[220px] truncate">
@@ -606,6 +639,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                                 onClick={() => {
                                   setSelectedProfessor(prof);
                                   setRejectionReason(prof.motivo_decisao || '');
+                                  setModalValidationError(null);
                                 }}
                                 className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                               >
@@ -618,7 +652,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                                   <button
                                     type="button"
                                     disabled={busy}
-                                    onClick={() => handleProfessorAction(prof, 'APROVAR')}
+                                    onClick={() =>
+                                      setPendingUserGovernance({ kind: 'approve_prof', user: prof })
+                                    }
                                     className="px-3 py-1.5 bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-bold rounded-lg flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-60"
                                   >
                                     <Check className="w-3.5 h-3.5" />
@@ -630,6 +666,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                                     onClick={() => {
                                       setSelectedProfessor(prof);
                                       setRejectionReason('');
+                                      setModalValidationError(null);
                                     }}
                                     className="px-3 py-1.5 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-800 dark:text-red-300 border border-red-300 dark:border-red-800 text-xs font-bold rounded-lg flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-60"
                                   >
@@ -783,7 +820,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleGeneralStatusChange(user, 'RECUSADO')}
+                            onClick={() => setPendingUserGovernance({ kind: 'suspend', user })}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 cursor-pointer"
                           >
                             Suspender
@@ -792,7 +829,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleGeneralStatusChange(user, 'ATIVO')}
+                            onClick={() => setPendingUserGovernance({ kind: 'reactivate', user })}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 cursor-pointer"
                           >
                             Reativar conta
@@ -842,7 +879,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                             )}
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-400">
-                            {user.email} · {user.matricula || 'S/N'}
+                            {user.email} · {user.matricula || '-'}
                           </p>
                         </td>
                         <td className="px-5 py-3.5 whitespace-nowrap">
@@ -897,7 +934,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => handleGeneralStatusChange(user, 'RECUSADO')}
+                              onClick={() => setPendingUserGovernance({ kind: 'suspend', user })}
                               className="text-xs font-semibold text-slate-700 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-400 cursor-pointer"
                             >
                               Suspender
@@ -906,7 +943,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => handleGeneralStatusChange(user, 'ATIVO')}
+                              onClick={() => setPendingUserGovernance({ kind: 'reactivate', user })}
                               className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                             >
                               Reativar conta
@@ -1003,19 +1040,25 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                   <textarea
                     rows={3}
                     value={rejectionReason}
-                    onChange={(e) => setRejectionReason(e.target.value)}
+                    onChange={(e) => {
+                      setRejectionReason(e.target.value);
+                      if (modalValidationError) setModalValidationError(null);
+                    }}
                     placeholder="Ex: Documentação institucional não localizada ou vínculo docente não confirmado..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-emerald-600 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none resize-none"
                   />
+                  {modalValidationError && (
+                    <p className="mt-1.5 text-xs font-semibold text-red-700 dark:text-red-300">
+                      {modalValidationError}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     disabled={isProcessingId === selectedProfessor.id_usuario}
-                    onClick={() =>
-                      handleProfessorAction(selectedProfessor, 'RECUSAR', rejectionReason)
-                    }
+                    onClick={() => requestRejectProfessor(selectedProfessor)}
                     className="py-2.5 px-4 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-800 dark:text-red-300 border border-red-300 dark:border-red-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px]"
                   >
                     <X className="w-4 h-4" />
@@ -1024,7 +1067,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                   <button
                     type="button"
                     disabled={isProcessingId === selectedProfessor.id_usuario}
-                    onClick={() => handleProfessorAction(selectedProfessor, 'APROVAR')}
+                    onClick={() =>
+                      setPendingUserGovernance({ kind: 'approve_prof', user: selectedProfessor })
+                    }
                     className="py-2.5 px-4 bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px]"
                   >
                     <Check className="w-4 h-4" />
@@ -1043,7 +1088,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                   {selectedProfessor.status_conta === 'RECUSADO' && (
                     <button
                       type="button"
-                      onClick={() => handleProfessorAction(selectedProfessor, 'APROVAR')}
+                      onClick={() =>
+                        setPendingUserGovernance({ kind: 'approve_prof', user: selectedProfessor })
+                      }
                       className="px-4 py-2 bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-bold rounded-xl cursor-pointer min-h-[40px]"
                     >
                       Reavaliar e Aprovar
@@ -1134,6 +1181,53 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
         </div>,
           document.body
         )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingUserGovernance)}
+        variant={
+          pendingUserGovernance?.kind === 'suspend' || pendingUserGovernance?.kind === 'reject_prof'
+            ? 'danger'
+            : 'primary'
+        }
+        title={
+          pendingUserGovernance?.kind === 'approve_prof'
+            ? 'Confirmar aprovação de professor?'
+            : pendingUserGovernance?.kind === 'reject_prof'
+            ? 'Confirmar rejeição da solicitação?'
+            : pendingUserGovernance?.kind === 'suspend'
+            ? 'Confirmar suspensão de conta?'
+            : 'Confirmar reativação de conta?'
+        }
+        description={
+          pendingUserGovernance?.kind === 'approve_prof'
+            ? 'O professor será ativado e poderá criar eventos, gerenciar listas de inscritos e emitir certificados institucionais.'
+            : pendingUserGovernance?.kind === 'reject_prof'
+            ? 'A solicitação docente será recusada com o motivo informado e o acesso administrativo não será liberado.'
+            : pendingUserGovernance?.kind === 'suspend'
+            ? 'O usuário perderá acesso à plataforma enquanto a conta estiver suspensa.'
+            : 'O acesso do usuário será reativado imediatamente.'
+        }
+        highlightLabel={
+          pendingUserGovernance
+            ? `${pendingUserGovernance.user.nome} (${pendingUserGovernance.user.email})`
+            : null
+        }
+        confirmLabel={
+          pendingUserGovernance?.kind === 'approve_prof'
+            ? 'Confirmar aprovação'
+            : pendingUserGovernance?.kind === 'reject_prof'
+            ? 'Confirmar rejeição'
+            : pendingUserGovernance?.kind === 'suspend'
+            ? 'Confirmar suspensão'
+            : 'Reativar conta'
+        }
+        cancelLabel="Voltar"
+        isLoading={
+          pendingUserGovernance ? isProcessingId === pendingUserGovernance.user.id_usuario : false
+        }
+        onCancel={() => setPendingUserGovernance(null)}
+        onConfirm={confirmGovernanceAction}
+      />
     </div>
   );
 };

@@ -32,9 +32,11 @@ import { getEventTheme } from '../../utils/eventThemes';
 import {
   canUserManageEvento,
   computeParticipantAttendancePercentage,
+  getEventStartLockInfo,
   getInscriptionSessionStatus,
   getRetentionCountdownLabel,
 } from '../../utils/eventHelpers';
+import { ConfirmModal } from '../common/ConfirmModal';
 import confetti from 'canvas-confetti';
 
 export interface EventAttendancePayload {
@@ -141,6 +143,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const [isLogsOpen, setIsLogsOpen] = useState(false);
   const [modalLogs, setModalLogs] = useState<EventoAuditLog[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+  const [confirmBatchEmitOpen, setConfirmBatchEmitOpen] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const loadRoster = useCallback(
     async (eventoId: number) => {
@@ -219,6 +228,17 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   const minPercentRequired = activeEvento?.percentual_minimo_presenca ?? 75;
   const emitsCertificates = activeEvento ? activeEvento.emite_certificado !== false : true;
+  const eventStartLock = useMemo(
+    () =>
+      activeEvento
+        ? getEventStartLockInfo(activeEvento, nowMs)
+        : { isLocked: false, startMs: null, formattedStart: null, reason: null },
+    [activeEvento, nowMs]
+  );
+  const lockMessage =
+    eventStartLock.reason ||
+    'O registro de presença e a emissão de certificados só são permitidos após o início do evento.';
+  const canRegisterNow = canManageAttendance && !eventStartLock.isLocked;
 
   const participantStatsByInscricao = useMemo(() => {
     const map = new Map<
@@ -333,6 +353,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   ) => {
     const key = `${inscricao.id_inscricao}-${sessionId}`;
     if (!canManageAttendance || savingKey === key) return;
+    if (eventStartLock.isLocked) {
+      setFeedback({ type: 'error', message: lockMessage });
+      return;
+    }
     setSavingKey(key);
     setFeedback(null);
 
@@ -414,8 +438,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     if (!canManageAttendance || !activeEvento || !emitsCertificates || issuingId === inscricao.id_inscricao) {
       return;
     }
+    if (eventStartLock.isLocked) {
+      setFeedback({ type: 'error', message: lockMessage });
+      return;
+    }
     const nome = inscricao.usuario_nome || 'Participante IFCE';
-    const matricula = inscricao.usuario_matricula || 'N/A';
+    const matricula = inscricao.usuario_matricula || '';
 
     setIssuingId(inscricao.id_inscricao);
     setFeedback(null);
@@ -457,7 +485,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   const handleBatchEmitirCertificados = async () => {
     if (!canManageAttendance || !activeEvento || !emitsCertificates || isBatchIssuing) return;
+    if (eventStartLock.isLocked) {
+      setConfirmBatchEmitOpen(false);
+      setFeedback({ type: 'error', message: lockMessage });
+      return;
+    }
     if (eligibleInscriptions.length === 0) {
+      setConfirmBatchEmitOpen(false);
       setFeedback({
         type: 'error',
         message: `Nenhum participante atingiu o mínimo de ${minPercentRequired}% de frequência.`,
@@ -472,7 +506,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       for (const item of eligibleInscriptions) {
         const cert = await onEmitirCertificado(
           item.usuario_nome || 'Participante',
-          item.usuario_matricula || 'N/A',
+          item.usuario_matricula || '',
           activeEvento.titulo,
           item.id_inscricao
         );
@@ -495,6 +529,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       });
     } finally {
       setIsBatchIssuing(false);
+      setConfirmBatchEmitOpen(false);
     }
   };
 
@@ -601,12 +636,19 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
             <button
               type="button"
-              onClick={handleBatchEmitirCertificados}
+              onClick={() => setConfirmBatchEmitOpen(true)}
               disabled={
-                !canManageAttendance ||
+                !canRegisterNow ||
                 !emitsCertificates ||
                 eligibleInscriptions.length === 0 ||
                 isBatchIssuing
+              }
+              title={
+                eventStartLock.isLocked
+                  ? lockMessage
+                  : !canManageAttendance
+                  ? 'Apenas organizadores autorizados podem emitir certificados'
+                  : 'Emitir certificados em lote para participantes aptos'
               }
               className="px-4 py-2 bg-gradient-to-r from-[#16a34a] to-emerald-600 hover:from-[#15803d] hover:to-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-600/20 active:scale-[0.98] min-h-[40px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 whitespace-nowrap"
             >
@@ -737,6 +779,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             <span>
               Modo somente visualização: apenas o organizador criador, co-organizadores autorizados ou administradores podem registrar frequências e emitir certificados.
             </span>
+          </div>
+        )}
+
+        {activeEvento && eventStartLock.isLocked && (
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/55 border border-amber-300 dark:border-amber-700/80 text-xs text-amber-950 dark:text-amber-100 flex items-start gap-2.5">
+            <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-bold">Registro de presença e certificados bloqueados antes do início</p>
+              <p className="text-amber-900 dark:text-amber-200">{eventStartLock.reason}</p>
+            </div>
           </div>
         )}
       </div>
@@ -978,7 +1030,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         )}
                       </div>
                       <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 mt-0.5">
-                        Matrícula {insc.usuario_matricula || 'S/N'} · Acumulado:{' '}
+                        Matrícula {insc.usuario_matricula || '-'} · Acumulado:{' '}
                         <span
                           className={`font-bold ${
                             stats.percentual >= minPercentRequired
@@ -998,13 +1050,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       <div className="flex items-center gap-1.5" role="group" aria-label={`Presença de ${insc.usuario_nome}`}>
                         <button
                           type="button"
-                          disabled={!canManageAttendance || isSavingThis}
+                          disabled={!canRegisterNow || isSavingThis}
                           onClick={() =>
                             handleMarkSessionStatus(insc, 'P', selectedSession.id_atividade)
                           }
-                          title="Presente (P)"
+                          title={eventStartLock.isLocked ? lockMessage : 'Presente (P)'}
                           className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
-                            !canManageAttendance
+                            !canRegisterNow
                               ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500'
                               : sessionStatus === 'P'
                               ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
@@ -1015,13 +1067,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          disabled={!canManageAttendance || isSavingThis}
+                          disabled={!canRegisterNow || isSavingThis}
                           onClick={() =>
                             handleMarkSessionStatus(insc, 'F', selectedSession.id_atividade)
                           }
-                          title="Falta (F)"
+                          title={eventStartLock.isLocked ? lockMessage : 'Falta (F)'}
                           className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
-                            !canManageAttendance
+                            !canRegisterNow
                               ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500'
                               : sessionStatus === 'F'
                               ? 'bg-red-600 text-white border-red-700 shadow-sm'
@@ -1032,13 +1084,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          disabled={!canManageAttendance || isSavingThis}
+                          disabled={!canRegisterNow || isSavingThis}
                           onClick={() =>
                             handleMarkSessionStatus(insc, 'J', selectedSession.id_atividade)
                           }
-                          title="Falta Justificada (J)"
+                          title={eventStartLock.isLocked ? lockMessage : 'Falta Justificada (J)'}
                           className={`w-10 h-10 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center ${
-                            !canManageAttendance
+                            !canRegisterNow
                               ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500'
                               : sessionStatus === 'J'
                               ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
@@ -1064,14 +1116,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleEmitirParaAluno(insc)}
-                          disabled={!canManageAttendance || !meetsCertThreshold || isIssuing}
+                          disabled={!canRegisterNow || !meetsCertThreshold || isIssuing}
                           title={
-                            meetsCertThreshold
+                            eventStartLock.isLocked
+                              ? lockMessage
+                              : meetsCertThreshold
                               ? 'Emitir certificado individual'
                               : `Requer mínimo de ${minPercentRequired}% de frequência`
                           }
                           className={`px-3 h-10 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap border transition-colors ${
-                            canManageAttendance && meetsCertThreshold
+                            canRegisterNow && meetsCertThreshold
                               ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white border-emerald-300 dark:border-emerald-800 cursor-pointer'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-500 border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-75'
                           }`}
@@ -1176,6 +1230,21 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </div>,
           document.body
         )}
+
+      <ConfirmModal
+        isOpen={confirmBatchEmitOpen && Boolean(activeEvento)}
+        variant="primary"
+        title="Confirmar emissão de certificados em lote?"
+        description={`Serão emitidos ${eligibleInscriptions.length} certificado(s) oficiais com código público de validação e gerado o PDF consolidado para os participantes com frequência >= ${minPercentRequired}%.`}
+        highlightLabel={activeEvento ? `${activeEvento.titulo} · ${eligibleInscriptions.length} participante(s) apto(s)` : null}
+        confirmLabel={`Emitir ${eligibleInscriptions.length} certificado(s)`}
+        cancelLabel="Voltar"
+        isLoading={isBatchIssuing}
+        onCancel={() => {
+          if (!isBatchIssuing) setConfirmBatchEmitOpen(false);
+        }}
+        onConfirm={handleBatchEmitirCertificados}
+      />
     </div>
   );
 };

@@ -570,14 +570,14 @@ export const StudentCard: React.FC<StudentCardProps> = ({
       {showProgressFooter && (
         <div className="bg-white/95 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-slate-300/90 dark:border-white/10 iv-zenith-card p-3 shadow-lg shadow-slate-900/[0.04] dark:shadow-black/25 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-slate-900 dark:text-slate-100">
+            <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
               {gamification.nextDivision
                 ? `Progresso para ${gamification.nextDivision.name}`
                 : 'Patente Máxima Alcançada'}
             </span>
-            <span className="font-mono font-bold tabular-nums text-emerald-800 dark:text-emerald-400">
+            <span className="font-mono font-bold tabular-nums text-emerald-800 dark:text-emerald-400 shrink-0">
               {gamification.nextDivision
-                ? `Faltam ${gamification.xpToNextDivision.toLocaleString('pt-BR')} XP`
+                ? `${gamification.xpTotal.toLocaleString('pt-BR')} / ${gamification.nextDivision.minXp.toLocaleString('pt-BR')} XP · Faltam ${gamification.xpToNextDivision.toLocaleString('pt-BR')} XP`
                 : `${gamification.xpTotal.toLocaleString('pt-BR')} XP`}
             </span>
           </div>

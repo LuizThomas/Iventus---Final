@@ -56,19 +56,6 @@ function getRankPalette(rank: number, unlocked: boolean): RankPalette {
       };
     case 2:
       return {
-        rimLight: '#fbc28d',
-        rimMid: '#c97133',
-        rimDark: '#6b310d',
-        faceTop: '#a35121',
-        faceBottom: '#49210a',
-        stroke: '#ffd0a1',
-        symbolHighlight: '#ffe2c2',
-        symbolMid: '#de8545',
-        symbolShadow: '#642c0c',
-        starFill: '#fdba74',
-      };
-    case 3:
-      return {
         rimLight: '#f8fafc',
         rimMid: '#94a3b8',
         rimDark: '#334155',
@@ -79,9 +66,8 @@ function getRankPalette(rank: number, unlocked: boolean): RankPalette {
         symbolMid: '#cbd5e1',
         symbolShadow: '#334155',
         starFill: '#f8fafc',
-        accentGlow: '#ef4444',
       };
-    case 4:
+    case 3:
       return {
         rimLight: '#cffafe',
         rimMid: '#38bdf8',
@@ -95,7 +81,7 @@ function getRankPalette(rank: number, unlocked: boolean): RankPalette {
         starFill: '#7dd3fc',
         accentGlow: '#22d3ee',
       };
-    case 5:
+    case 4:
       return {
         rimLight: '#fef08a',
         rimMid: '#eab308',
@@ -108,34 +94,6 @@ function getRankPalette(rank: number, unlocked: boolean): RankPalette {
         symbolShadow: '#713f12',
         starFill: '#fde047',
         accentGlow: '#f59e0b',
-      };
-    case 6:
-      return {
-        rimLight: '#a7f3d0',
-        rimMid: '#10b981',
-        rimDark: '#064e3b',
-        faceTop: '#047857',
-        faceBottom: '#022c22',
-        stroke: '#d1fae5',
-        symbolHighlight: '#fef3c7',
-        symbolMid: '#34d399',
-        symbolShadow: '#065f46',
-        starFill: '#fde68a',
-        accentGlow: '#34d399',
-      };
-    case 7:
-      return {
-        rimLight: '#dbeafe',
-        rimMid: '#3b82f6',
-        rimDark: '#1e3a8a',
-        faceTop: '#1d4ed8',
-        faceBottom: '#0f172a',
-        stroke: '#eff6ff',
-        symbolHighlight: '#eff6ff',
-        symbolMid: '#93c5fd',
-        symbolShadow: '#1e40af',
-        starFill: '#bfdbfe',
-        accentGlow: '#60a5fa',
       };
     default:
       return {
@@ -172,11 +130,11 @@ export const RankBadgeEmblem: React.FC<RankBadgeEmblemProps> = ({
 }) => {
   const uid = useId().replace(/:/g, '');
   const palette = getRankPalette(rank, unlocked);
-  const clampedStars = Math.max(1, Math.min(8, rank));
+  const clampedStars = Math.max(1, Math.min(5, rank));
 
   const renderStars = () => {
-    const spacing = clampedStars >= 7 ? 7.8 : clampedStars >= 5 ? 9.2 : 11.2;
-    const starSize = clampedStars >= 7 ? 2.6 : clampedStars >= 5 ? 3.1 : 3.6;
+    const spacing = clampedStars >= 5 ? 9.2 : 11.2;
+    const starSize = clampedStars >= 5 ? 3.1 : 3.6;
     const totalWidth = (clampedStars - 1) * spacing;
     const startX = 50 - totalWidth / 2;
     const yBase = shape === 'hexagon' ? 80 : shape === 'square' ? 81 : 80.5;

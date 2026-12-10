@@ -34,6 +34,7 @@ import {
   normalizeCategoryValue,
 } from '../utils/gamification.js';
 import { inferEventType, normalizeEventTypeValue } from '../utils/eventThemes.js';
+import { getEventStartLockInfo } from '../utils/eventHelpers.js';
 
 type ModalidadeEvento = 'Presencial' | 'Online';
 
@@ -507,6 +508,9 @@ export async function getWorkspaceDataForUser(
       data_solicitacao: new Date(c.data_emissao).toLocaleDateString('pt-BR'),
       status_moderacao: c.status_aprovacao || 'PENDENTE',
       participante_nome: c.participante_nome || 'Participante IFCE',
+      participante_matricula: c.participante_matricula || null,
+      codigo_validacao: c.codigo_validacao,
+      carga_horaria: c.carga_horaria,
     }));
 
     return {
@@ -659,6 +663,9 @@ export async function getWorkspaceDataForUser(
     data_solicitacao: new Date(c.data_emissao).toLocaleDateString('pt-BR'),
     status_moderacao: c.status_aprovacao,
     participante_nome: c.participante_nome,
+    participante_matricula: c.participante_matricula || null,
+    codigo_validacao: c.codigo_validacao,
+    carga_horaria: c.carga_horaria,
   }));
 
   const demoFeedbacks: EventoFeedback[] = inMemoryFeedbacks
@@ -1019,6 +1026,9 @@ export async function updateEvent(
     titulo: string;
     descricao: string;
     local: string;
+    data_inicio: string;
+    data_fim: string;
+    fim_inscricoes: string;
     data_formatada: string;
     horario_formatado: string;
     status: StatusEvento;
@@ -1116,8 +1126,11 @@ export async function updateEvent(
            categoria = COALESCE($14, categoria),
            tipo_evento = COALESCE($15, tipo_evento),
            carga_horaria = COALESCE($16, carga_horaria),
-           limite_vagas = COALESCE($17, limite_vagas)
-       WHERE id_evento = $18
+           limite_vagas = COALESCE($17, limite_vagas),
+           data_inicio = COALESCE($18, data_inicio),
+           data_fim = COALESCE($19, data_fim),
+           fim_inscricoes = COALESCE($20, fim_inscricoes)
+       WHERE id_evento = $21
        RETURNING *`,
       [
         updates.titulo?.trim() || null,
@@ -1137,6 +1150,9 @@ export async function updateEvent(
         normalizedEventType,
         normalizedHours,
         normalizedVagas,
+        updates.data_inicio?.trim() || null,
+        updates.data_fim?.trim() || null,
+        updates.fim_inscricoes?.trim() || updates.data_inicio?.trim() || null,
         eventoId,
       ]
     );
@@ -1147,6 +1163,15 @@ export async function updateEvent(
         normalizedVagas,
         eventoId,
       ]);
+    }
+    if (updates.data_inicio || updates.data_fim) {
+      await query(
+        `UPDATE atividade
+         SET data_hora_inicio = COALESCE($1, data_hora_inicio),
+             data_hora_fim = COALESCE($2, data_hora_fim)
+         WHERE id_evento = $3`,
+        [updates.data_inicio?.trim() || null, updates.data_fim?.trim() || null, eventoId]
+      );
     }
 
     let scheduleChanged = false;
@@ -1337,6 +1362,25 @@ export async function updateEvent(
   if (updates.titulo !== undefined) ev.titulo = updates.titulo.trim();
   if (updates.descricao !== undefined) ev.descricao = updates.descricao.trim();
   if (updates.local !== undefined) ev.local = updates.local.trim();
+  if (updates.data_inicio !== undefined && updates.data_inicio.trim()) {
+    ev.data_inicio = updates.data_inicio.trim();
+    inMemoryActivities
+      .filter((a) => a.id_evento === eventoId)
+      .forEach((a) => {
+        a.data_hora_inicio = ev.data_inicio;
+      });
+  }
+  if (updates.data_fim !== undefined && updates.data_fim.trim()) {
+    ev.data_fim = updates.data_fim.trim();
+    inMemoryActivities
+      .filter((a) => a.id_evento === eventoId)
+      .forEach((a) => {
+        a.data_hora_fim = ev.data_fim;
+      });
+  }
+  if (updates.fim_inscricoes !== undefined && updates.fim_inscricoes.trim()) {
+    ev.fim_inscricoes = updates.fim_inscricoes.trim();
+  }
   if (updates.data_formatada !== undefined) ev.data_formatada = updates.data_formatada.trim();
   if (updates.horario_formatado !== undefined) ev.horario_formatado = updates.horario_formatado.trim();
   if (updates.status !== undefined) {
@@ -2026,7 +2070,10 @@ export async function setOrToggleAttendance(
          u.nome AS participante_nome,
          e.id_evento,
          e.id_organizador,
-         e.co_organizadores_ids
+         e.co_organizadores_ids,
+         e.data_inicio,
+         e.data_formatada,
+         e.horario_formatado
        FROM inscricao i
        JOIN usuario u ON u.id_usuario = i.id_usuario
        JOIN atividade a ON a.id_atividade = i.id_atividade
@@ -2054,6 +2101,20 @@ export async function setOrToggleAttendance(
         'Apenas o organizador, co-organizador ou administrador pode registrar frequências neste evento.'
       );
       (err as any).statusCode = 403;
+      throw err;
+    }
+
+    const startLock = getEventStartLockInfo({
+      data_inicio: row.data_inicio,
+      data_formatada: row.data_formatada,
+      horario_formatado: row.horario_formatado,
+    });
+    if (startLock.isLocked) {
+      const err = new Error(
+        `Ainda não é possível registrar frequência: o evento inicia apenas em ${startLock.formattedStart} (Horário de Brasília/Fortaleza).`
+      );
+      (err as any).statusCode = 400;
+      (err as any).errorCode = 'ATTENDANCE_BEFORE_EVENT_START';
       throw err;
     }
 
@@ -2157,6 +2218,16 @@ export async function setOrToggleAttendance(
       'Apenas o organizador, co-organizador ou administrador pode registrar frequências neste evento.'
     );
     (err as any).statusCode = 403;
+    throw err;
+  }
+
+  const startLock = getEventStartLockInfo(ev);
+  if (startLock.isLocked) {
+    const err = new Error(
+      `Ainda não é possível registrar frequência: o evento inicia apenas em ${startLock.formattedStart} (Horário de Brasília/Fortaleza).`
+    );
+    (err as any).statusCode = 400;
+    (err as any).errorCode = 'ATTENDANCE_BEFORE_EVENT_START';
     throw err;
   }
 
@@ -2267,7 +2338,8 @@ export async function issueCertificate(
                 e.id_evento, e.id_organizador, e.co_organizadores_ids,
                 COALESCE(e.emite_certificado, TRUE) AS emite_certificado,
                 COALESCE(e.percentual_minimo_presenca, 75) AS percentual_minimo_presenca,
-                e.titulo, e.data_formatada, a.titulo AS atividade_titulo, e.carga_horaria,
+                e.titulo, e.data_inicio, e.data_formatada, e.horario_formatado,
+                a.titulo AS atividade_titulo, e.carga_horaria,
                 COALESCE(org.nome, 'Coordenação Geral IFCE') AS organizador_nome
          FROM inscricao i
          JOIN atividade a ON a.id_atividade = i.id_atividade
@@ -2291,6 +2363,20 @@ export async function issueCertificate(
       if (row.emite_certificado === false) {
         const err = new Error('Este evento está configurado para não emitir certificados.');
         (err as any).statusCode = 400;
+        throw err;
+      }
+
+      const startLock = getEventStartLockInfo({
+        data_inicio: row.data_inicio,
+        data_formatada: row.data_formatada,
+        horario_formatado: row.horario_formatado,
+      });
+      if (startLock.isLocked) {
+        const err = new Error(
+          `A emissão de certificados só é permitida a partir do início do evento em ${startLock.formattedStart} (Horário de Brasília/Fortaleza).`
+        );
+        (err as any).statusCode = 400;
+        (err as any).errorCode = 'CERTIFICATE_BEFORE_EVENT_START';
         throw err;
       }
 
@@ -2357,17 +2443,34 @@ export async function issueCertificate(
     }
 
     if (!idEvento) {
-      const evMatchRes = await query<{ id_evento: number; emite_certificado: boolean }>(
-        `SELECT id_evento, COALESCE(emite_certificado, TRUE) AS emite_certificado FROM evento WHERE LOWER(TRIM(titulo)) = LOWER(TRIM($1)) LIMIT 1`,
+      const evMatchRes = await query<{
+        id_evento: number;
+        emite_certificado: boolean;
+        data_inicio: string;
+        data_formatada: string;
+        horario_formatado: string;
+      }>(
+        `SELECT id_evento, COALESCE(emite_certificado, TRUE) AS emite_certificado, data_inicio, data_formatada, horario_formatado
+         FROM evento WHERE LOWER(TRIM(titulo)) = LOWER(TRIM($1)) LIMIT 1`,
         [eventoTitulo]
       );
       if (evMatchRes.rows[0]?.id_evento) {
-        if (evMatchRes.rows[0].emite_certificado === false) {
+        const matchedEv = evMatchRes.rows[0];
+        if (matchedEv.emite_certificado === false) {
           const err = new Error('Este evento está configurado para não emitir certificados.');
           (err as any).statusCode = 400;
           throw err;
         }
-        idEvento = Number(evMatchRes.rows[0].id_evento);
+        const startLock = getEventStartLockInfo(matchedEv);
+        if (startLock.isLocked) {
+          const err = new Error(
+            `A emissão de certificados só é permitida a partir do início do evento em ${startLock.formattedStart} (Horário de Brasília/Fortaleza).`
+          );
+          (err as any).statusCode = 400;
+          (err as any).errorCode = 'CERTIFICATE_BEFORE_EVENT_START';
+          throw err;
+        }
+        idEvento = Number(matchedEv.id_evento);
       }
     }
 
@@ -2478,6 +2581,17 @@ export async function issueCertificate(
       (err as any).statusCode = 400;
       throw err;
     }
+    if (evForInMem) {
+      const startLock = getEventStartLockInfo(evForInMem);
+      if (startLock.isLocked) {
+        const err = new Error(
+          `A emissão de certificados só é permitida a partir do início do evento em ${startLock.formattedStart} (Horário de Brasília/Fortaleza).`
+        );
+        (err as any).statusCode = 400;
+        (err as any).errorCode = 'CERTIFICATE_BEFORE_EVENT_START';
+        throw err;
+      }
+    }
 
     const evId = evForInMem?.id_evento;
     const countableActs = evId
@@ -2523,6 +2637,17 @@ export async function issueCertificate(
       const err = new Error('Este evento está configurado para não emitir certificados.');
       (err as any).statusCode = 400;
       throw err;
+    }
+    if (evForInMem) {
+      const startLock = getEventStartLockInfo(evForInMem);
+      if (startLock.isLocked) {
+        const err = new Error(
+          `A emissão de certificados só é permitida a partir do início do evento em ${startLock.formattedStart} (Horário de Brasília/Fortaleza).`
+        );
+        (err as any).statusCode = 400;
+        (err as any).errorCode = 'CERTIFICATE_BEFORE_EVENT_START';
+        throw err;
+      }
     }
   }
 

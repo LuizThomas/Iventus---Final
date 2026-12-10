@@ -132,8 +132,8 @@ export const GamificationHeroHeader: React.FC<GamificationHeroHeaderProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-slate-700 dark:text-slate-300">
                 Progresso do Nível {gamification.level}
               </span>
@@ -154,18 +154,29 @@ export const GamificationHeroHeader: React.FC<GamificationHeroHeaderProps> = ({
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-700 dark:text-slate-400 flex items-center justify-between gap-2">
-              <span className="truncate">
-                {gamification.nextDivision
-                  ? `Próxima patente: ${gamification.nextDivision.name}`
-                  : 'Patente máxima alcançada'}
-              </span>
-              <span className="font-mono font-bold tabular-nums text-emerald-800 dark:text-emerald-400 shrink-0">
-                {gamification.nextDivision
-                  ? `Faltam ${gamification.xpToNextDivision.toLocaleString('pt-BR')} XP`
-                  : 'Mestre LDS'}
-              </span>
-            </p>
+            <div className="space-y-1">
+              <p className="text-[11px] text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2">
+                <span className="truncate font-medium">
+                  Próximo nível: Nível {gamification.level + 1}
+                </span>
+                <span className="font-mono font-bold tabular-nums text-emerald-800 dark:text-emerald-400 shrink-0">
+                  Faltam {gamification.xpToNextLevel.toLocaleString('pt-BR')} XP
+                </span>
+              </p>
+
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80 dark:border-white/10">
+                <span className="truncate">
+                  {gamification.nextDivision
+                    ? `Próxima patente: ${gamification.nextDivision.name} (${gamification.nextDivision.minXp.toLocaleString('pt-BR')} XP)`
+                    : 'Patente máxima alcançada'}
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">
+                  {gamification.nextDivision
+                    ? `Faltam ${gamification.xpToNextDivision.toLocaleString('pt-BR')} XP`
+                    : 'Mestre LDS'}
+                </span>
+              </p>
+            </div>
           </div>
         </div>
       </div>

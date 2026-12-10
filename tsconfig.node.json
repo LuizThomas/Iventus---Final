@@ -21,7 +21,8 @@
     "src/server/**/*.ts",
     "src/lib/**/*.ts",
     "src/types/**/*.ts",
-    "src/utils/gamification.ts"
+    "src/utils/gamification.ts",
+    "src/utils/eventHelpers.ts"
   ],
   "exclude": ["dist", "node_modules"]
 }

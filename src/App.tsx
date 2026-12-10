@@ -43,6 +43,7 @@ import { ResetPasswordView } from './components/auth/ResetPasswordView';
 import { VerifyEmailView } from './components/auth/VerifyEmailView';
 import { Logo } from './components/common/Logo';
 import { AccessibilityWidget } from './components/common/AccessibilityWidget';
+import { ConfirmModal } from './components/common/ConfirmModal';
 import { InstitutionalFooter } from './components/layout/InstitutionalFooter';
 import { LegalDocumentsModal } from './components/legal/LegalDocumentsModal';
 import { ConsentBanner } from './components/legal/ConsentBanner';
@@ -51,6 +52,117 @@ import { LegalDocumentTab, openCookiePreferencesBanner } from './utils/accessibi
 import { useTheme } from './utils/theme';
 import { Check, AlertCircle, Loader2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+
+const STORAGE_ACTIVE_TAB_KEY = 'ifce_iventus_active_tab';
+const STORAGE_ATTENDANCE_EVENT_KEY = 'ifce_iventus_attendance_event_id';
+const STORAGE_AUTH_VIEW_KEY = 'ifce_iventus_auth_view';
+
+const VALID_TABS: readonly ActiveTab[] = [
+  'dashboard',
+  'eventos',
+  'minhas_inscricoes',
+  'certificados',
+  'meus_eventos',
+  'inscritos_frequencia',
+  'feedbacks_eventos',
+  'relatorios',
+  'moderacao_usuarios',
+  'moderacao_certificados',
+  'configuracoes',
+  'validar_certificado',
+];
+
+function isValidTab(value: string | null | undefined): value is ActiveTab {
+  return Boolean(value && VALID_TABS.includes(value as ActiveTab));
+}
+
+function isTabAllowedForRole(tab: ActiveTab, role: PerfilUsuario): boolean {
+  if (tab === 'moderacao_usuarios' || tab === 'moderacao_certificados') {
+    return role === 'ADMINISTRADOR';
+  }
+  if (
+    tab === 'meus_eventos' ||
+    tab === 'inscritos_frequencia' ||
+    tab === 'feedbacks_eventos' ||
+    tab === 'relatorios'
+  ) {
+    return role === 'PROFESSOR' || role === 'ADMINISTRADOR';
+  }
+  return true;
+}
+
+function readPersistedRouteState(): { tab: ActiveTab; eventId: number | null } {
+  if (typeof window === 'undefined') return { tab: 'dashboard', eventId: null };
+
+  try {
+    const rawHash = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : window.location.hash;
+    if (rawHash) {
+      const hashParams = new URLSearchParams(rawHash);
+      const hashTab = hashParams.get('tab');
+      const hashEventRaw = hashParams.get('evento');
+      const hashEventId =
+        hashEventRaw && /^\d+$/.test(hashEventRaw) ? Number(hashEventRaw) : null;
+      if (isValidTab(hashTab)) {
+        return { tab: hashTab, eventId: hashEventId };
+      }
+    }
+
+    const savedTab = window.sessionStorage.getItem(STORAGE_ACTIVE_TAB_KEY);
+    const savedEventRaw = window.sessionStorage.getItem(STORAGE_ATTENDANCE_EVENT_KEY);
+    const savedEventId =
+      savedEventRaw && /^\d+$/.test(savedEventRaw) ? Number(savedEventRaw) : null;
+    if (isValidTab(savedTab)) {
+      return { tab: savedTab, eventId: savedEventId };
+    }
+  } catch {
+    // ignore storage/hash read issues
+  }
+
+  return { tab: 'dashboard', eventId: null };
+}
+
+function writePersistedRouteState(tab: ActiveTab, eventId: number | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(STORAGE_ACTIVE_TAB_KEY, tab);
+    if (eventId && Number.isFinite(eventId)) {
+      window.sessionStorage.setItem(STORAGE_ATTENDANCE_EVENT_KEY, String(eventId));
+    } else {
+      window.sessionStorage.removeItem(STORAGE_ATTENDANCE_EVENT_KEY);
+    }
+
+    const params = new URLSearchParams();
+    params.set('tab', tab);
+    if (tab === 'inscritos_frequencia' && eventId && Number.isFinite(eventId)) {
+      params.set('evento', String(eventId));
+    }
+    const nextHash = `#${params.toString()}`;
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${window.location.search}${nextHash}`
+      );
+    }
+  } catch {
+    // ignore storage/history restrictions
+  }
+}
+
+function clearPersistedRouteState(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(STORAGE_ACTIVE_TAB_KEY);
+    window.sessionStorage.removeItem(STORAGE_ATTENDANCE_EVENT_KEY);
+    if (window.location.hash) {
+      window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 async function apiFetch(
   url: string,
@@ -120,6 +232,16 @@ export default function App() {
     ) {
       return 'reset_password';
     }
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.sessionStorage.getItem(STORAGE_AUTH_VIEW_KEY);
+        if (saved === 'login' || saved === 'register' || saved === 'forgot_password') {
+          return saved;
+        }
+      } catch {
+        // ignore
+      }
+    }
     return 'login';
   });
 
@@ -139,9 +261,11 @@ export default function App() {
   const [logs, setLogs] = useState<EventoAuditLog[]>(store.getLogs());
   const [availableOrganizers, setAvailableOrganizers] = useState<StaffOrganizerSummary[]>([]);
 
-  // UI State
-  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
-  const [selectedAttendanceEventId, setSelectedAttendanceEventId] = useState<number | null>(null);
+  // UI State (restored safely on F5 reload)
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => readPersistedRouteState().tab);
+  const [selectedAttendanceEventId, setSelectedAttendanceEventId] = useState<number | null>(
+    () => readPersistedRouteState().eventId
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -154,6 +278,12 @@ export default function App() {
   const [detailsModalEvento, setDetailsModalEvento] = useState<Evento | null>(null);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocumentTab>('privacidade');
+  const [pendingCancelInscricao, setPendingCancelInscricao] = useState<{
+    id_inscricao: number;
+    eventoTitulo: string;
+    participanteNome?: string;
+  } | null>(null);
+  const [isCancelingInscricao, setIsCancelingInscricao] = useState(false);
 
   // Global Toast
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -323,8 +453,15 @@ export default function App() {
         if (meData?.success && meData?.user) {
           store.setCurrentUser(meData.user);
           setCurrentUser(meData.user);
+          const persisted = readPersistedRouteState();
+          const restoredTab = isTabAllowedForRole(persisted.tab, meData.user.perfil)
+            ? persisted.tab
+            : 'dashboard';
+          setActiveTab(restoredTab);
+          setSelectedAttendanceEventId(
+            restoredTab === 'inscritos_frequencia' ? persisted.eventId : null
+          );
           setIsAuthenticated(true);
-          setActiveTab('dashboard');
           await fetchWorkspace();
           if (meData.user.perfil === 'PROFESSOR' || meData.user.perfil === 'ADMINISTRADOR') {
             await fetchStaffOrganizers();
@@ -427,9 +564,13 @@ export default function App() {
     setDetailsModalEvento(null);
     setActiveTab('dashboard');
 
-    if (typeof window !== 'undefined' && (window.location.pathname !== '/' || window.location.search)) {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.pathname !== '/' || window.location.search)
+    ) {
       window.history.replaceState({}, '', '/');
     }
+    writePersistedRouteState('dashboard', null);
 
     await Promise.all([
       fetchWorkspace(token),
@@ -441,6 +582,54 @@ export default function App() {
 
     setIsAuthenticated(true);
   };
+
+  // Sync auth subview on unauthenticated routes across F5
+  useEffect(() => {
+    if (isAuthenticated || isCheckingSession || isVerifyEmailRoute || resetToken) return;
+    if (authView === 'login' || authView === 'register' || authView === 'forgot_password') {
+      try {
+        window.sessionStorage.setItem(STORAGE_AUTH_VIEW_KEY, authView);
+      } catch {
+        // ignore
+      }
+    }
+  }, [authView, isAuthenticated, isCheckingSession, isVerifyEmailRoute, resetToken]);
+
+  // Sync active route/tab + attendance event id to URL hash and sessionStorage across F5
+  useEffect(() => {
+    if (!isAuthenticated || isCheckingSession || isVerifyEmailRoute || resetToken) return;
+    if (!isTabAllowedForRole(activeTab, currentUser.perfil)) {
+      setActiveTab('dashboard');
+      writePersistedRouteState('dashboard', null);
+      return;
+    }
+    writePersistedRouteState(activeTab, selectedAttendanceEventId);
+  }, [
+    isAuthenticated,
+    isCheckingSession,
+    isVerifyEmailRoute,
+    resetToken,
+    activeTab,
+    selectedAttendanceEventId,
+    currentUser.perfil,
+  ]);
+
+  // Respond cleanly to browser hash navigation
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const handleHashChange = () => {
+      const parsed = readPersistedRouteState();
+      const safeTab = isTabAllowedForRole(parsed.tab, currentUser.perfil)
+        ? parsed.tab
+        : 'dashboard';
+      setActiveTab(safeTab);
+      if (parsed.eventId !== null) {
+        setSelectedAttendanceEventId(parsed.eventId);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [isAuthenticated, currentUser.perfil]);
 
   // Switch Demo User ONLY in demo mode
   const handleSwitchUser = async (email: string) => {
@@ -468,6 +657,7 @@ export default function App() {
   const handleLogout = async () => {
     await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     store.clearSession();
+    clearPersistedRouteState();
     setAuthToken(null);
     setIsAuthenticated(false);
     setAvailableOrganizers([]);
@@ -476,6 +666,7 @@ export default function App() {
     setEditModalEvento(null);
     setDetailsModalEvento(null);
     setSearchTerm('');
+    setActiveTab('dashboard');
     setAuthView('login');
   };
 
@@ -518,7 +709,8 @@ export default function App() {
     }
   };
 
-  const handleCancelarInscricao = async (id_inscricao: number) => {
+  const executeCancelarInscricao = async (id_inscricao: number) => {
+    setIsCancelingInscricao(true);
     try {
       const response = await apiFetch(`/api/inscriptions/${id_inscricao}`, {
         method: 'DELETE',
@@ -533,9 +725,25 @@ export default function App() {
       if (detailsModalEvento) {
         setDetailsModalEvento(null);
       }
+      setPendingCancelInscricao(null);
     } catch {
       showToast('Erro de conexão ao cancelar inscrição.', 'error');
+    } finally {
+      setIsCancelingInscricao(false);
     }
+  };
+
+  const requestCancelarInscricao = (id_inscricao: number) => {
+    const insc = inscricoes.find((i) => i.id_inscricao === id_inscricao);
+    const evento = insc?.evento_id ? eventos.find((e) => e.id_evento === insc.evento_id) : undefined;
+    setPendingCancelInscricao({
+      id_inscricao,
+      eventoTitulo: insc?.evento_titulo || evento?.titulo || 'este evento',
+      participanteNome:
+        insc?.id_usuario && insc.id_usuario !== currentUser.id_usuario
+          ? insc.usuario_nome
+          : undefined,
+    });
   };
 
   const handleToggleFavorito = async (id_evento: number) => {
@@ -756,6 +964,11 @@ export default function App() {
       }
       store.moderarCertificado(id_certificado, decisao);
       await fetchWorkspace();
+      showToast(
+        decisao === 'APROVAR'
+          ? 'Certificado homologado e liberado para validação pública.'
+          : 'Certificado revogado na validação pública.'
+      );
     } catch {
       showToast('Erro de conexão ao moderar certificado.', 'error');
     }
@@ -1197,7 +1410,7 @@ export default function App() {
                 favoritos={favoritos}
                 onToggleFavorito={handleToggleFavorito}
                 onOpenDetails={(evento) => setDetailsModalEvento(evento)}
-                onCancelarInscricao={handleCancelarInscricao}
+                onCancelarInscricao={requestCancelarInscricao}
                 userRole={currentUser.perfil}
                 currentUserId={currentUser.id_usuario}
                 onOpenAttendanceForEvent={handleOpenAttendanceForEvent}
@@ -1357,10 +1570,33 @@ export default function App() {
             const insc = participantInscriptions.find(
               (i) => i.evento_id === detailsModalEvento.id_evento
             );
-            if (insc) handleCancelarInscricao(insc.id_inscricao);
+            if (insc) requestCancelarInscricao(insc.id_inscricao);
           }
         }}
         atividades={atividades}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(pendingCancelInscricao)}
+        variant="danger"
+        title="Confirmar cancelamento de inscrição?"
+        description={
+          pendingCancelInscricao?.participanteNome
+            ? `Você está prestes a cancelar a inscrição do participante "${pendingCancelInscricao.participanteNome}" neste evento. A vaga será liberada imediatamente.`
+            : 'Ao confirmar, sua vaga será liberada e você deixará de participar desta atividade.'
+        }
+        highlightLabel={pendingCancelInscricao?.eventoTitulo || null}
+        confirmLabel="Confirmar cancelamento"
+        cancelLabel="Manter inscrição"
+        isLoading={isCancelingInscricao}
+        onCancel={() => {
+          if (!isCancelingInscricao) setPendingCancelInscricao(null);
+        }}
+        onConfirm={async () => {
+          if (pendingCancelInscricao) {
+            await executeCancelarInscricao(pendingCancelInscricao.id_inscricao);
+          }
+        }}
       />
 
       <MobileBottomNav

@@ -658,7 +658,7 @@ export const MyRegistrationsView: React.FC<MyRegistrationsViewProps> = ({
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
                             {insc.usuario_email || 'Sem e-mail'} ·{' '}
-                            <span className="font-mono">{insc.usuario_matricula || 'S/M'}</span>
+                            <span className="font-mono">{insc.usuario_matricula || '-'}</span>
                           </p>
                         </td>
                         <td className="px-5 py-3.5">

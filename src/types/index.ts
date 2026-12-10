@@ -158,6 +158,9 @@ export interface SolicitacaoCertificadoModeracao {
   data_solicitacao: string;
   status_moderacao: 'PENDENTE' | 'APROVADO' | 'RECUSADO';
   participante_nome: string;
+  participante_matricula?: string | null;
+  codigo_validacao?: string;
+  carga_horaria?: number;
 }
 
 export interface EventoFeedback {
