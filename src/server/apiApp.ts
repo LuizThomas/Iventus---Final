@@ -2,11 +2,12 @@ import express, { Request, Response, NextFunction } from 'express';
 import {
   query,
   mapPostgresError,
-  isConfiguredWithRealDatabase,
   isDemoModeEnabled,
   isProductionEnvironment,
   isSchemaReady,
   ensurePostgresSchema,
+  getDatabaseDiagnostics,
+  redactConnectionSecrets,
 } from '../lib/db.js';
 import { getConfiguredEmailProvider } from './emailService.js';
 import { applyCorsAndSecurityHeaders, resolveRequestOrigin } from './http.js';
@@ -56,11 +57,17 @@ function sendError(res: Response, err: any, fallbackMessage: string) {
     err?.statusCode && err?.errorCode ? err : mapPostgresError(err);
   const status = normalized?.statusCode || err?.statusCode || 500;
   if (status >= 500) {
-    console.error('[API ERROR]:', err);
+    console.error(
+      '[API ERROR]:',
+      redactConnectionSecrets(err instanceof Error ? err.message : String(err))
+    );
   }
+  const safeMessage = redactConnectionSecrets(
+    normalized?.message || err?.message || fallbackMessage
+  );
   return res.status(status).json({
     success: false,
-    message: normalized?.message || err?.message || fallbackMessage,
+    message: safeMessage,
     errorCode: normalized?.errorCode || err?.errorCode,
     email: err?.email,
     retryAfterSeconds: err?.retryAfterSeconds,
@@ -118,31 +125,44 @@ apiRouter.use((req: Request, res: Response, next: NextFunction) => {
 
 // 1. Health & Diagnostics
 apiRouter.get('/health', async (_req: Request, res: Response) => {
+  const diagnostics = getDatabaseDiagnostics();
   let dbReachable = false;
-  let dbError: string | null = null;
+  let dbError: string | null = diagnostics.parseError;
+  let dbErrorCode: string | null = diagnostics.parseError ? 'DATABASE_INVALID_URL' : null;
 
-  if (isConfiguredWithRealDatabase) {
+  if (diagnostics.configured) {
     try {
       await ensurePostgresSchema();
       await query('SELECT 1');
       dbReachable = true;
+      dbError = null;
+      dbErrorCode = null;
     } catch (err: any) {
-      dbError = mapPostgresError(err).message || 'Erro de conexão com PostgreSQL';
+      const mapped = mapPostgresError(err);
+      dbError = redactConnectionSecrets(mapped.message || 'Erro de conexão com PostgreSQL');
+      dbErrorCode = mapped.errorCode || 'DATABASE_CONNECTION_ERROR';
     }
   }
 
   return res.status(200).json({
     status: 'ok',
     service: 'ifce-iventus-api',
-    database: isConfiguredWithRealDatabase
+    database: diagnostics.configured
       ? dbReachable
         ? 'postgresql_connected'
         : 'postgresql_error'
-      : isProductionEnvironment() && !isDemoModeEnabled()
-        ? 'not_configured'
-        : 'preview_memory',
+      : diagnostics.parseError
+        ? 'postgresql_invalid_url'
+        : isProductionEnvironment() && !isDemoModeEnabled()
+          ? 'not_configured'
+          : 'preview_memory',
+    dbProvider: diagnostics.provider,
+    dbHost: diagnostics.host,
+    dbSourceVar: diagnostics.sourceVar,
+    sslEnabled: diagnostics.sslEnabled,
     dbReachable,
     dbError,
+    dbErrorCode,
     schemaReady: isSchemaReady(),
     emailProvider: getConfiguredEmailProvider(),
     demoMode: isDemoModeEnabled(),

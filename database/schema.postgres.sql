@@ -1,7 +1,7 @@
 -- ============================================================
 -- IFCE IVENTUS - BANCO DE DADOS POSTGRESQL
--- Script de Criação e Migração Segura para PostgreSQL 14+
--- Compatível com Neon, Supabase, Render e Vercel Postgres
+-- Script de Criação e Migração Idempotente para PostgreSQL 14+
+-- Compatível com Supabase (Direct & Pooler), Vercel Postgres e Render
 -- ============================================================
 
 -- 1. Tipos ENUM
@@ -61,15 +61,16 @@ ALTER TABLE usuario ADD COLUMN IF NOT EXISTS card_badges JSONB;
 ALTER TABLE usuario ADD COLUMN IF NOT EXISTS aprovado_por INT REFERENCES usuario(id_usuario) ON DELETE SET NULL;
 ALTER TABLE usuario ADD COLUMN IF NOT EXISTS decisao_em TIMESTAMP WITH TIME ZONE;
 ALTER TABLE usuario ADD COLUMN IF NOT EXISTS motivo_decisao TEXT;
-ALTER TABLE usuario ALTER COLUMN foto_perfil TYPE TEXT;
-ALTER TABLE usuario ALTER COLUMN matricula TYPE VARCHAR(40);
-ALTER TABLE usuario ALTER COLUMN telefone TYPE VARCHAR(30);
-ALTER TABLE usuario ALTER COLUMN materias TYPE VARCHAR(200);
 
-UPDATE usuario
-SET email_verificado = TRUE,
-    email_verificado_em = COALESCE(email_verificado_em, created_at, CURRENT_TIMESTAMP)
-WHERE status_conta = 'ATIVO' AND email_verificado = FALSE;
+DO $$
+BEGIN
+    ALTER TABLE usuario ALTER COLUMN foto_perfil TYPE TEXT;
+    ALTER TABLE usuario ALTER COLUMN matricula TYPE VARCHAR(40);
+    ALTER TABLE usuario ALTER COLUMN telefone TYPE VARCHAR(30);
+    ALTER TABLE usuario ALTER COLUMN materias TYPE VARCHAR(200);
+EXCEPTION WHEN others THEN
+    NULL;
+END $$;
 
 -- 3. Tabela EMAIL_VERIFICATION_TOKENS
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
@@ -90,6 +91,23 @@ ALTER TABLE email_verification_tokens ADD COLUMN IF NOT EXISTS failed_attempts I
 CREATE INDEX IF NOT EXISTS idx_email_verif_usuario ON email_verification_tokens(id_usuario);
 CREATE INDEX IF NOT EXISTS idx_email_verif_expires ON email_verification_tokens(expires_at);
 CREATE INDEX IF NOT EXISTS idx_email_verif_code ON email_verification_tokens(code_hash);
+
+-- Backfill seguro de contas legadas sem tokens de verificação
+UPDATE usuario
+SET email_verificado = TRUE,
+    email_verificado_em = COALESCE(email_verificado_em, created_at, CURRENT_TIMESTAMP)
+WHERE status_conta = 'ATIVO'
+  AND email_verificado = FALSE
+  AND (
+    perfil <> 'PARTICIPANTE'
+    OR NOT EXISTS (
+      SELECT 1 FROM email_verification_tokens evt WHERE evt.id_usuario = usuario.id_usuario
+    )
+  );
+
+UPDATE usuario
+SET status_conta = 'ATIVO'
+WHERE perfil = 'PARTICIPANTE' AND status_conta = 'PENDENTE';
 
 -- 4. Tabela PASSWORD_RESET_TOKENS
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
@@ -121,6 +139,10 @@ CREATE TABLE IF NOT EXISTS evento (
     local VARCHAR(150) NOT NULL,
     modalidade VARCHAR(20) NOT NULL DEFAULT 'Presencial' CHECK (modalidade IN ('Presencial', 'Online')),
     status VARCHAR(20) NOT NULL DEFAULT 'RASCUNHO' CHECK (status IN ('RASCUNHO', 'PUBLICADO', 'ENCERRADO', 'CANCELADO')),
+    status_alterado_em TIMESTAMP WITH TIME ZONE,
+    co_organizadores_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    emite_certificado BOOLEAN NOT NULL DEFAULT TRUE,
+    percentual_minimo_presenca INT NOT NULL DEFAULT 75,
     categoria VARCHAR(40),
     tipo_evento VARCHAR(80),
     carga_horaria INT NOT NULL DEFAULT 20,
@@ -130,14 +152,28 @@ CREATE TABLE IF NOT EXISTS evento (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE evento ADD COLUMN IF NOT EXISTS status_alterado_em TIMESTAMP WITH TIME ZONE;
+ALTER TABLE evento ADD COLUMN IF NOT EXISTS co_organizadores_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE evento ADD COLUMN IF NOT EXISTS emite_certificado BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE evento ADD COLUMN IF NOT EXISTS percentual_minimo_presenca INT NOT NULL DEFAULT 75;
 ALTER TABLE evento ADD COLUMN IF NOT EXISTS categoria VARCHAR(40);
 ALTER TABLE evento ADD COLUMN IF NOT EXISTS tipo_evento VARCHAR(80);
 ALTER TABLE evento ADD COLUMN IF NOT EXISTS carga_horaria INT NOT NULL DEFAULT 20;
 ALTER TABLE evento ADD COLUMN IF NOT EXISTS limite_vagas INT NOT NULL DEFAULT 100;
 ALTER TABLE evento ADD COLUMN IF NOT EXISTS horario_formatado VARCHAR(80);
 ALTER TABLE evento ADD COLUMN IF NOT EXISTS data_formatada VARCHAR(120);
-ALTER TABLE evento ALTER COLUMN banner_url TYPE TEXT;
-ALTER TABLE evento ALTER COLUMN local TYPE VARCHAR(150);
+
+DO $$
+BEGIN
+    ALTER TABLE evento ALTER COLUMN banner_url TYPE TEXT;
+    ALTER TABLE evento ALTER COLUMN local TYPE VARCHAR(150);
+EXCEPTION WHEN others THEN
+    NULL;
+END $$;
+
+UPDATE evento
+SET status_alterado_em = CURRENT_TIMESTAMP
+WHERE status IN ('ENCERRADO', 'CANCELADO') AND status_alterado_em IS NULL;
 
 -- 6. Tabela ATIVIDADE
 CREATE TABLE IF NOT EXISTS atividade (
@@ -146,6 +182,9 @@ CREATE TABLE IF NOT EXISTS atividade (
     titulo VARCHAR(150) NOT NULL,
     descricao TEXT,
     tipo VARCHAR(50) NOT NULL DEFAULT 'Palestra',
+    dia VARCHAR(80),
+    horario VARCHAR(80),
+    conta_percentual BOOLEAN NOT NULL DEFAULT TRUE,
     data_hora_inicio TIMESTAMP WITH TIME ZONE NOT NULL,
     data_hora_fim TIMESTAMP WITH TIME ZONE NOT NULL,
     local VARCHAR(150) NOT NULL,
@@ -153,6 +192,10 @@ CREATE TABLE IF NOT EXISTS atividade (
     carga_horaria INT NOT NULL DEFAULT 20,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE atividade ADD COLUMN IF NOT EXISTS dia VARCHAR(80);
+ALTER TABLE atividade ADD COLUMN IF NOT EXISTS horario VARCHAR(80);
+ALTER TABLE atividade ADD COLUMN IF NOT EXISTS conta_percentual BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- 7. Tabela INSCRICAO
 CREATE TABLE IF NOT EXISTS inscricao (
@@ -167,10 +210,36 @@ CREATE TABLE IF NOT EXISTS inscricao (
 -- 8. Tabela FREQUENCIA
 CREATE TABLE IF NOT EXISTS frequencia (
     id_frequencia SERIAL PRIMARY KEY,
-    id_inscricao INT NOT NULL UNIQUE REFERENCES inscricao(id_inscricao) ON DELETE CASCADE ON UPDATE CASCADE,
+    id_inscricao INT NOT NULL REFERENCES inscricao(id_inscricao) ON DELETE CASCADE ON UPDATE CASCADE,
+    id_atividade INT REFERENCES atividade(id_atividade) ON DELETE CASCADE ON UPDATE CASCADE,
     presente BOOLEAN NOT NULL DEFAULT FALSE,
+    status_presenca VARCHAR(1) NOT NULL DEFAULT 'P',
     data_registro TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE frequencia ADD COLUMN IF NOT EXISTS id_atividade INT REFERENCES atividade(id_atividade) ON DELETE CASCADE;
+ALTER TABLE frequencia ADD COLUMN IF NOT EXISTS status_presenca VARCHAR(1) NOT NULL DEFAULT 'P';
+
+DO $$
+BEGIN
+    ALTER TABLE frequencia DROP CONSTRAINT IF EXISTS frequencia_id_inscricao_key;
+EXCEPTION WHEN others THEN
+    NULL;
+END $$;
+
+UPDATE frequencia f
+SET id_atividade = COALESCE(
+        f.id_atividade,
+        (SELECT i.id_atividade FROM inscricao i WHERE i.id_inscricao = f.id_inscricao LIMIT 1)
+    ),
+    status_presenca = CASE
+        WHEN f.status_presenca IN ('P', 'F', 'J') THEN f.status_presenca
+        WHEN f.presente THEN 'P'
+        ELSE 'F'
+    END;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_frequencia_inscricao_atividade
+    ON frequencia (id_inscricao, COALESCE(id_atividade, 0));
 
 -- 9. Tabela CERTIFICADO
 CREATE TABLE IF NOT EXISTS certificado (
@@ -180,15 +249,38 @@ CREATE TABLE IF NOT EXISTS certificado (
     id_evento INT REFERENCES evento(id_evento) ON DELETE SET NULL ON UPDATE CASCADE,
     codigo_validacao VARCHAR(64) NOT NULL UNIQUE,
     status_aprovacao VARCHAR(20) NOT NULL DEFAULT 'PENDENTE' CHECK (status_aprovacao IN ('PENDENTE', 'APROVADO', 'RECUSADO')),
-    participante_nome VARCHAR(120),
-    participante_matricula VARCHAR(30),
-    evento_titulo VARCHAR(150),
-    atividade_titulo VARCHAR(150),
-    organizador_nome VARCHAR(120),
+    participante_nome VARCHAR(150),
+    participante_matricula VARCHAR(60),
+    evento_titulo VARCHAR(200),
+    atividade_titulo VARCHAR(200),
+    organizador_nome VARCHAR(150),
     carga_horaria INT NOT NULL DEFAULT 20,
-    data_evento VARCHAR(60),
+    data_evento VARCHAR(120),
     data_emissao TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS id_usuario INT REFERENCES usuario(id_usuario) ON DELETE SET NULL;
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS id_evento INT REFERENCES evento(id_evento) ON DELETE SET NULL;
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS status_aprovacao VARCHAR(20) NOT NULL DEFAULT 'PENDENTE';
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS participante_nome VARCHAR(150);
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS participante_matricula VARCHAR(60);
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS evento_titulo VARCHAR(200);
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS atividade_titulo VARCHAR(200);
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS organizador_nome VARCHAR(150);
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS carga_horaria INT NOT NULL DEFAULT 20;
+ALTER TABLE certificado ADD COLUMN IF NOT EXISTS data_evento VARCHAR(120);
+
+DO $$
+BEGIN
+    ALTER TABLE certificado ALTER COLUMN participante_nome TYPE VARCHAR(150);
+    ALTER TABLE certificado ALTER COLUMN participante_matricula TYPE VARCHAR(60);
+    ALTER TABLE certificado ALTER COLUMN evento_titulo TYPE VARCHAR(200);
+    ALTER TABLE certificado ALTER COLUMN atividade_titulo TYPE VARCHAR(200);
+    ALTER TABLE certificado ALTER COLUMN organizador_nome TYPE VARCHAR(150);
+    ALTER TABLE certificado ALTER COLUMN data_evento TYPE VARCHAR(120);
+EXCEPTION WHEN others THEN
+    NULL;
+END $$;
 
 -- 10. Tabela FAVORITO
 CREATE TABLE IF NOT EXISTS favorito (
@@ -210,7 +302,18 @@ CREATE TABLE IF NOT EXISTS feedback_evento (
     CONSTRAINT uk_feedback_usuario_evento UNIQUE (id_usuario, id_evento)
 );
 
--- 12. Índices de Integridade e Performance por Evento
+-- 12. Tabela EVENTO_LOG
+CREATE TABLE IF NOT EXISTS evento_log (
+    id_log SERIAL PRIMARY KEY,
+    id_evento INT NOT NULL REFERENCES evento(id_evento) ON DELETE CASCADE,
+    autor_id INT REFERENCES usuario(id_usuario) ON DELETE SET NULL,
+    autor_nome VARCHAR(120) NOT NULL,
+    acao VARCHAR(80) NOT NULL,
+    detalhes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 13. Índices de Integridade e Performance por Evento
 CREATE INDEX IF NOT EXISTS idx_evento_organizador ON evento(id_organizador);
 CREATE INDEX IF NOT EXISTS idx_atividade_evento ON atividade(id_evento);
 CREATE INDEX IF NOT EXISTS idx_inscricao_atividade ON inscricao(id_atividade);
@@ -218,6 +321,7 @@ CREATE INDEX IF NOT EXISTS idx_inscricao_usuario ON inscricao(id_usuario);
 CREATE INDEX IF NOT EXISTS idx_frequencia_inscricao ON frequencia(id_inscricao);
 CREATE INDEX IF NOT EXISTS idx_feedback_usuario ON feedback_evento(id_usuario);
 CREATE INDEX IF NOT EXISTS idx_feedback_evento ON feedback_evento(id_evento);
+CREATE INDEX IF NOT EXISTS idx_evento_log_evento ON evento_log(id_evento);
 
 -- Nota: O primeiro administrador do ambiente de produção deve ser criado pela tela inicial
 -- de configuração do sistema ou pelas variáveis INITIAL_ADMIN_EMAIL / INITIAL_ADMIN_PASSWORD.

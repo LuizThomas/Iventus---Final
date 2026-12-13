@@ -1,54 +1,393 @@
-import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { Pool, PoolClient, PoolConfig, QueryResult, QueryResultRow } from 'pg';
 import bcrypt from 'bcryptjs';
+
+export type DatabaseProviderKind =
+  | 'supabase-pooler'
+  | 'supabase-direct'
+  | 'neon'
+  | 'localhost'
+  | 'postgres'
+  | 'none';
+
+export interface ParsedPostgresConnection {
+  host: string;
+  port: number;
+  user?: string;
+  password?: string;
+  database: string;
+  options?: string;
+  sslMode: string | null;
+  sslDisabled: boolean;
+  isLocalhost: boolean;
+  provider: DatabaseProviderKind;
+}
+
+export interface DatabaseConnectionResolution {
+  configured: boolean;
+  sourceVar: string | null;
+  sanitizedUrl?: string;
+  parsed: ParsedPostgresConnection | null;
+  parseError: string | null;
+  poolConfig: PoolConfig | null;
+}
+
+export interface DatabaseDiagnostics {
+  configured: boolean;
+  provider: DatabaseProviderKind;
+  sourceVar: string | null;
+  host: string | null;
+  port: number | null;
+  database: string | null;
+  sslEnabled: boolean;
+  sslMode: string | null;
+  parseError: string | null;
+  schemaReady: boolean;
+}
+
+/**
+ * Redacts credentials from any PostgreSQL URI that might appear inside error strings.
+ */
+export function redactConnectionSecrets(input?: string): string {
+  if (!input) return '';
+  return input.replace(/(postgres(?:ql)?:\/\/)([^:@\s]+)(?::([^@\s]*))?@/gi, '$1***:***@');
+}
 
 /**
  * Sanitizes and validates the PostgreSQL connection string.
- * Strips outer quotes, whitespace, and accidental trailing characters from copy-pastes.
+ * Strips outer quotes, `psql` CLI prefixes, whitespace, and accidental trailing punctuation.
  */
 export function sanitizeConnectionString(raw?: string): string | undefined {
   if (!raw) return undefined;
   let cleaned = raw.trim();
-  cleaned = cleaned.replace(/^["']|["']$/g, '');
+  cleaned = cleaned.replace(/^psql\s+/i, '').trim();
+  cleaned = cleaned.replace(/^["']|["']$/g, '').trim();
   cleaned = cleaned.replace(/[),;]+$/, '').trim();
+  cleaned = cleaned.replace(/^["']|["']$/g, '').trim();
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
 /**
- * Detects if the connection string is an unresolved placeholder
+ * Detects if the connection string is an unresolved placeholder (e.g. Supabase [YOUR-PASSWORD] template).
  */
 export function isPlaceholderUrl(url?: string): boolean {
   if (!url) return true;
+  const lower = url.toLowerCase();
   return (
-    url.includes('dpg-xxxxx') ||
-    url.includes('MY_DATABASE_URL') ||
-    url.includes('example.com') ||
-    url.includes('your-render-db') ||
-    url.includes('user:password@localhost') ||
-    url.includes('usuario:senha@host')
+    lower.includes('dpg-xxxxx') ||
+    lower.includes('my_database_url') ||
+    lower.includes('example.com') ||
+    lower.includes('your-render-db') ||
+    lower.includes('user:password@localhost') ||
+    lower.includes('usuario:senha@host') ||
+    lower.includes('[your-password]') ||
+    lower.includes('your_password') ||
+    lower.includes('your-password') ||
+    lower.includes('<password>') ||
+    lower.includes('sua_senha') ||
+    lower.includes('[sua-senha]')
   );
 }
 
-function findPrefixedPostgresUrl(): string | undefined {
-  const candidates = Object.entries(process.env)
+function tryDecodeUriPart(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function detectDatabaseProvider(host: string): DatabaseProviderKind {
+  const normalized = host.toLowerCase();
+  if (normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1' || normalized === '[::1]') {
+    return 'localhost';
+  }
+  if (normalized.endsWith('.pooler.supabase.com')) {
+    return 'supabase-pooler';
+  }
+  if (normalized.endsWith('.supabase.co')) {
+    return 'supabase-direct';
+  }
+  if (normalized.includes('neon.tech')) {
+    return 'neon';
+  }
+  return 'postgres';
+}
+
+/**
+ * Parses a PostgreSQL / Supabase URI into explicit PoolConfig fields without passing
+ * raw `connectionString` into `pg-connection-string` (avoids Node SSL alias warnings
+ * and handles unencoded special characters like `#`, `@`, `%` in passwords).
+ */
+export function parsePostgresUrl(rawUrl: string): {
+  parsed?: ParsedPostgresConnection;
+  error?: string;
+} {
+  const cleaned = sanitizeConnectionString(rawUrl);
+  if (!cleaned) {
+    return { error: 'String de conexão PostgreSQL vazia.' };
+  }
+
+  const schemeMatch = cleaned.match(/^(postgres(?:ql)?):\/\/(.*)$/i);
+  if (!schemeMatch) {
+    return {
+      error:
+        'Formato inválido em DATABASE_URL/POSTGRES_URL: a URI deve iniciar com "postgresql://" ou "postgres://".',
+    };
+  }
+
+  const rest = schemeMatch[2].trim();
+  if (!rest) {
+    return { error: 'URI PostgreSQL incompleta: informe host e banco de dados após "://".' };
+  }
+
+  // Match either `userinfo@host(:port)?(/database)?(?query)?` or `host(:port)?(/database)?(?query)?`.
+  // Greedy `(.+)` before `@` cleanly consumes `@`, `#`, `?`, or `%` characters inside passwords.
+  const authorityWithUserMatch = rest.match(
+    /^(.+)@([a-zA-Z0-9._-]+|\[[0-9a-fA-F:]+\])(?::(\d{1,5}))?(?:\/([^?#]*))?(?:\?([^#]*))?(?:#.*)?$/
+  );
+  const authorityNoUserMatch = !authorityWithUserMatch
+    ? rest.match(
+        /^([a-zA-Z0-9._-]+|\[[0-9a-fA-F:]+\])(?::(\d{1,5}))?(?:\/([^?#]*))?(?:\?([^#]*))?(?:#.*)?$/
+      )
+    : null;
+
+  let rawUserInfo: string | undefined;
+  let host = '';
+  let rawPort: string | undefined;
+  let rawDatabase: string | undefined;
+  let rawQuery: string | undefined;
+
+  if (authorityWithUserMatch) {
+    rawUserInfo = authorityWithUserMatch[1];
+    host = authorityWithUserMatch[2];
+    rawPort = authorityWithUserMatch[3];
+    rawDatabase = authorityWithUserMatch[4];
+    rawQuery = authorityWithUserMatch[5];
+  } else if (authorityNoUserMatch) {
+    host = authorityNoUserMatch[1];
+    rawPort = authorityNoUserMatch[2];
+    rawDatabase = authorityNoUserMatch[3];
+    rawQuery = authorityNoUserMatch[4];
+  } else {
+    try {
+      const fallbackUrl = new URL(cleaned);
+      host = fallbackUrl.hostname;
+      rawPort = fallbackUrl.port || undefined;
+      rawDatabase = fallbackUrl.pathname.replace(/^\/+/, '');
+      rawQuery = fallbackUrl.search.replace(/^\?/, '');
+      if (fallbackUrl.username || fallbackUrl.password) {
+        rawUserInfo = `${fallbackUrl.username}:${fallbackUrl.password}`;
+      }
+    } catch {
+      return {
+        error:
+          'Não foi possível interpretar a URI PostgreSQL (verifique se caracteres especiais na senha ou host estão corretos).',
+      };
+    }
+  }
+
+  host = host.replace(/^\[|\]$/g, '').trim();
+  if (!host) {
+    return { error: 'Host ausente na URI do PostgreSQL.' };
+  }
+
+  const port = rawPort ? Number(rawPort) : 5432;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { error: `Porta PostgreSQL inválida na URI ("${rawPort}").` };
+  }
+
+  let user: string | undefined;
+  let password: string | undefined;
+  if (rawUserInfo !== undefined) {
+    const colonIdx = rawUserInfo.indexOf(':');
+    if (colonIdx === -1) {
+      user = tryDecodeUriPart(rawUserInfo);
+    } else {
+      user = tryDecodeUriPart(rawUserInfo.slice(0, colonIdx));
+      password = tryDecodeUriPart(rawUserInfo.slice(colonIdx + 1));
+    }
+  }
+
+  const database = tryDecodeUriPart((rawDatabase || '').replace(/^\/+/, '').trim()) || 'postgres';
+  const searchParams = new URLSearchParams(rawQuery || '');
+  const sslMode = searchParams.get('sslmode')?.trim().toLowerCase() || null;
+  const sslParam = searchParams.get('ssl')?.trim().toLowerCase() || null;
+  const optionsParam = searchParams.get('options')?.trim() || undefined;
+
+  const provider = detectDatabaseProvider(host);
+  const isLocalhost = provider === 'localhost';
+  const envSslMode = process.env.PGSSLMODE?.trim().toLowerCase();
+  const sslDisabled =
+    isLocalhost ||
+    envSslMode === 'disable' ||
+    sslMode === 'disable' ||
+    sslParam === 'false' ||
+    sslParam === '0';
+
+  return {
+    parsed: {
+      host,
+      port,
+      user,
+      password,
+      database,
+      options: optionsParam,
+      sslMode,
+      sslDisabled,
+      isLocalhost,
+      provider,
+    },
+  };
+}
+
+function collectPrefixedEnvCandidates(
+  suffixRegex: RegExp,
+  excludeRegex?: RegExp
+): Array<{ key: string; value: string }> {
+  return Object.entries(process.env)
     .filter(
       ([key, value]) =>
         Boolean(value) &&
-        /^(?:DATABASE\d*|STORAGE\d*)_(?:DATABASE_URL|POSTGRES_URL|POSTGRES_PRISMA_URL)$/i.test(key)
+        suffixRegex.test(key) &&
+        (!excludeRegex || !excludeRegex.test(key))
     )
-    .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }));
-  return candidates[0]?.[1];
+    .sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true }))
+    .map(([key, value]) => ({ key, value: value as string }));
 }
 
-const rawConnectionString =
-  process.env.DATABASE_URL ||
-  process.env.POSTGRES_URL ||
-  process.env.POSTGRES_PRISMA_URL ||
-  process.env.POSTGRES_URL_NON_POOLING ||
-  process.env.RENDER_DATABASE_URL ||
-  findPrefixedPostgresUrl();
+function buildDiscretePgUrlFromEnv(): { sourceVar: string; url: string } | null {
+  const host = sanitizeConnectionString(process.env.PGHOST || process.env.POSTGRES_HOST);
+  const user = sanitizeConnectionString(process.env.PGUSER || process.env.POSTGRES_USER);
+  const database =
+    sanitizeConnectionString(process.env.PGDATABASE || process.env.POSTGRES_DATABASE) || 'postgres';
+  const password = process.env.PGPASSWORD ?? process.env.POSTGRES_PASSWORD ?? '';
+  const port = sanitizeConnectionString(process.env.PGPORT) || '5432';
 
-export const sanitizedUrl = sanitizeConnectionString(rawConnectionString);
-export const isConfiguredWithRealDatabase = Boolean(sanitizedUrl && !isPlaceholderUrl(sanitizedUrl));
+  if (!host || !user) return null;
+
+  const encodedUser = encodeURIComponent(user);
+  const encodedPass = password ? `:${encodeURIComponent(password)}` : '';
+  const sslSuffix =
+    process.env.PGSSLMODE?.trim().toLowerCase() === 'disable' ? '?sslmode=disable' : '';
+
+  return {
+    sourceVar: 'PGHOST/PGUSER/PGDATABASE',
+    url: `postgresql://${encodedUser}${encodedPass}@${host}:${port}/${encodeURIComponent(database)}${sslSuffix}`,
+  };
+}
+
+function buildPoolConfigFromParsed(parsed: ParsedPostgresConnection): PoolConfig {
+  const isVercel = Boolean(process.env.VERCEL);
+  return {
+    host: parsed.host,
+    port: parsed.port,
+    user: parsed.user,
+    password: parsed.password,
+    database: parsed.database,
+    options: parsed.options,
+    application_name: 'ifce-iventus',
+    ssl: parsed.sslDisabled ? false : { rejectUnauthorized: false },
+    max: isVercel ? 3 : isProductionEnvironment() ? 8 : 5,
+    idleTimeoutMillis: isVercel ? 5000 : 10000,
+    connectionTimeoutMillis: 15000,
+    allowExitOnIdle: isVercel,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+  };
+}
+
+/**
+ * Resolves the PostgreSQL connection source cleanly across local `.env`, Vercel,
+ * and Supabase (preferring IPv4-safe Pooler URLs before Direct/Non-Pooling URLs).
+ */
+export function resolveDatabaseConnectionConfig(): DatabaseConnectionResolution {
+  const primaryNamedKeys = [
+    'DATABASE_URL',
+    'POSTGRES_URL',
+    'SUPABASE_DB_URL',
+    'SUPABASE_DATABASE_URL',
+    'SUPABASE_POSTGRES_URL',
+    'POSTGRES_PRISMA_URL',
+  ];
+
+  const prefixedPooled = collectPrefixedEnvCandidates(
+    /^(?:DATABASE\d*|STORAGE\d*|SUPABASE\d*)_(?:DATABASE_URL|POSTGRES_URL|POSTGRES_PRISMA_URL)$/i,
+    /(?:NON_POOLING|UNPOOLED|DIRECT)/i
+  );
+
+  const secondaryKeys = [
+    'POSTGRES_URL_NON_POOLING',
+    'DIRECT_URL',
+    'SUPABASE_DIRECT_URL',
+    'RENDER_DATABASE_URL',
+  ];
+
+  const prefixedDirect = collectPrefixedEnvCandidates(
+    /^(?:DATABASE\d*|STORAGE\d*|SUPABASE\d*)_(?:POSTGRES_URL_NON_POOLING|DIRECT_URL|URL_UNPOOLED)$/i
+  );
+
+  const rawCandidates: Array<{ key: string; raw?: string }> = [
+    ...primaryNamedKeys.map((key) => ({ key, raw: process.env[key] })),
+    ...prefixedPooled.map((item) => ({ key: item.key, raw: item.value })),
+    ...secondaryKeys.map((key) => ({ key, raw: process.env[key] })),
+    ...prefixedDirect.map((item) => ({ key: item.key, raw: item.value })),
+  ];
+
+  const discretePg = buildDiscretePgUrlFromEnv();
+  if (discretePg) {
+    rawCandidates.push({ key: discretePg.sourceVar, raw: discretePg.url });
+  }
+
+  let firstInvalidCandidate: { key: string; sanitized: string; error: string } | null = null;
+
+  for (const candidate of rawCandidates) {
+    const cleaned = sanitizeConnectionString(candidate.raw);
+    if (!cleaned || isPlaceholderUrl(cleaned)) {
+      continue;
+    }
+
+    const { parsed, error } = parsePostgresUrl(cleaned);
+    if (parsed) {
+      return {
+        configured: true,
+        sourceVar: candidate.key,
+        sanitizedUrl: cleaned,
+        parsed,
+        parseError: null,
+        poolConfig: buildPoolConfigFromParsed(parsed),
+      };
+    }
+
+    if (!firstInvalidCandidate && error) {
+      firstInvalidCandidate = { key: candidate.key, sanitized: cleaned, error };
+    }
+  }
+
+  if (firstInvalidCandidate) {
+    return {
+      configured: false,
+      sourceVar: firstInvalidCandidate.key,
+      sanitizedUrl: firstInvalidCandidate.sanitized,
+      parsed: null,
+      parseError: `${firstInvalidCandidate.key}: ${firstInvalidCandidate.error}`,
+      poolConfig: null,
+    };
+  }
+
+  return {
+    configured: false,
+    sourceVar: null,
+    sanitizedUrl: undefined,
+    parsed: null,
+    parseError: null,
+    poolConfig: null,
+  };
+}
+
+const initialResolution = resolveDatabaseConnectionConfig();
+
+export const sanitizedUrl = initialResolution.sanitizedUrl;
+export const isConfiguredWithRealDatabase = initialResolution.configured;
 
 export function isProductionEnvironment(): boolean {
   return process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
@@ -61,16 +400,8 @@ export function isDemoModeEnabled(): boolean {
   if (isProductionEnvironment()) {
     return false;
   }
-  return !isConfiguredWithRealDatabase;
+  return !resolveDatabaseConnectionConfig().configured;
 }
-
-const isLocalhost = Boolean(
-  sanitizedUrl?.includes('localhost') || sanitizedUrl?.includes('127.0.0.1')
-);
-
-const sslDisabled =
-  process.env.PGSSLMODE === 'disable' ||
-  Boolean(sanitizedUrl && /[?&]sslmode=disable/i.test(sanitizedUrl));
 
 export interface InMemoryUser {
   id_usuario: number;
@@ -727,60 +1058,114 @@ export const inMemoryEventLogs: InMemoryEventLog[] = isDemoModeEnabled()
 
 const globalWithPool = globalThis as typeof globalThis & {
   __iventusPgPool?: Pool | null;
+  __iventusPgPoolSignature?: string | null;
 };
 
-function buildPoolConnectionString(url: string): string {
-  if (isLocalhost || sslDisabled) return url;
-  try {
-    const parsed = new URL(url);
-    const mode = parsed.searchParams.get('sslmode')?.toLowerCase();
-    if (!mode || mode === 'prefer' || mode === 'require' || mode === 'verify-ca') {
-      parsed.searchParams.set('sslmode', 'no-verify');
-    }
-    return parsed.toString();
-  } catch {
-    return url.replace(/([?&]sslmode=)(prefer|require|verify-ca)\b/gi, '$1no-verify');
-  }
+let schemaInitialized = false;
+let schemaPromise: Promise<void> | null = null;
+
+export function getDatabaseDiagnostics(): DatabaseDiagnostics {
+  const res = resolveDatabaseConnectionConfig();
+  return {
+    configured: res.configured,
+    provider: res.parsed?.provider ?? 'none',
+    sourceVar: res.sourceVar,
+    host: res.parsed?.host ?? null,
+    port: res.parsed?.port ?? null,
+    database: res.parsed?.database ?? null,
+    sslEnabled: res.parsed ? !res.parsed.sslDisabled : false,
+    sslMode: res.parsed?.sslMode ?? null,
+    parseError: res.parseError,
+    schemaReady: schemaInitialized,
+  };
+}
+
+function logDatabaseError(context: string, err: any): void {
+  const res = resolveDatabaseConnectionConfig();
+  const mapped = mapPostgresError(err);
+  const rawMessage = redactConnectionSecrets(
+    err instanceof Error ? err.message : String(err || 'Erro desconhecido')
+  );
+  const code = String(err?.code || '');
+  const isDirectOnVercel =
+    Boolean(process.env.VERCEL) &&
+    res.parsed?.provider === 'supabase-direct' &&
+    ['ENOTFOUND', 'ETIMEDOUT', 'ENETUNREACH', 'EAI_AGAIN', 'EHOSTUNREACH'].includes(code);
+
+  console.error(`[${context}]:`, {
+    provider: res.parsed?.provider ?? 'none',
+    sourceVar: res.sourceVar,
+    host: res.parsed?.host ?? null,
+    port: res.parsed?.port ?? null,
+    sslEnabled: res.parsed ? !res.parsed.sslDisabled : false,
+    pgCode: code || null,
+    errorCode: mapped.errorCode || null,
+    message: rawMessage,
+    ...(isDirectOnVercel
+      ? {
+          hint: 'Host direto do Supabase (db.*.supabase.co) pode exigir IPv6 na Vercel. Utilize a URI do Transaction/Session Pooler (*.pooler.supabase.com:6543 ou :5432) em DATABASE_URL/POSTGRES_URL.',
+        }
+      : {}),
+  });
 }
 
 export function getPool(): Pool | null {
-  if (!isConfiguredWithRealDatabase || !sanitizedUrl) {
+  const resolution = resolveDatabaseConnectionConfig();
+
+  if (!resolution.configured || !resolution.poolConfig || !resolution.parsed) {
+    if (resolution.parseError) {
+      const err = new Error(
+        `Configuração de banco de dados inválida (${resolution.parseError}). Corrija a URL de conexão PostgreSQL nas variáveis de ambiente.`
+      );
+      (err as any).statusCode = 503;
+      (err as any).errorCode = 'DATABASE_INVALID_URL';
+      throw err;
+    }
     return null;
   }
 
-  if (!globalWithPool.__iventusPgPool) {
-    globalWithPool.__iventusPgPool = new Pool({
-      connectionString: buildPoolConnectionString(sanitizedUrl),
-      ssl:
-        isLocalhost || sslDisabled
-          ? false
-          : {
-              rejectUnauthorized: false,
-            },
-      max: process.env.VERCEL ? 2 : isProductionEnvironment() ? 8 : 5,
-      idleTimeoutMillis: 10000,
-      connectionTimeoutMillis: 15000,
-      keepAlive: true,
-      keepAliveInitialDelayMillis: 10000,
+  const signature = `${resolution.sourceVar}:${resolution.parsed.host}:${resolution.parsed.port}:${resolution.parsed.database}:${resolution.parsed.user || ''}:${resolution.parsed.sslDisabled ? 'plain' : 'ssl'}:${resolution.sanitizedUrl?.length || 0}`;
+
+  if (globalWithPool.__iventusPgPool && globalWithPool.__iventusPgPoolSignature !== signature) {
+    const stalePool = globalWithPool.__iventusPgPool;
+    globalWithPool.__iventusPgPool = null;
+    globalWithPool.__iventusPgPoolSignature = null;
+    schemaInitialized = false;
+    schemaPromise = null;
+    stalePool.end().catch(() => {
+      // ignore stale pool shutdown error
     });
+  }
+
+  if (!globalWithPool.__iventusPgPool) {
+    globalWithPool.__iventusPgPool = new Pool(resolution.poolConfig);
+    globalWithPool.__iventusPgPoolSignature = signature;
 
     globalWithPool.__iventusPgPool.on('error', (err) => {
-      console.warn('[DATABASE POOL NOTICE]: Conexão ociosa redefinida pelo PostgreSQL:', err.message);
+      console.warn(
+        '[DATABASE POOL NOTICE]: Conexão ociosa redefinida pelo PostgreSQL:',
+        redactConnectionSecrets(err.message)
+      );
     });
   }
 
   return globalWithPool.__iventusPgPool;
 }
 
-export const pool = getPool();
-
-let schemaInitialized = false;
-
 /**
  * Throws 503 if running in production without a real PostgreSQL connection.
  */
 export function assertStorageAvailable(): void {
-  if (!isConfiguredWithRealDatabase && isProductionEnvironment() && !isDemoModeEnabled()) {
+  const resolution = resolveDatabaseConnectionConfig();
+  if (resolution.parseError) {
+    const err = new Error(
+      `URL do PostgreSQL inválida (${resolution.parseError}). Verifique DATABASE_URL / POSTGRES_URL no Vercel.`
+    );
+    (err as any).statusCode = 503;
+    (err as any).errorCode = 'DATABASE_INVALID_URL';
+    throw err;
+  }
+  if (!resolution.configured && isProductionEnvironment() && !isDemoModeEnabled()) {
     const err = new Error(
       'Banco de dados PostgreSQL não configurado no ambiente de produção. Defina DATABASE_URL ou POSTGRES_URL nas variáveis de ambiente do Vercel.'
     );
@@ -790,8 +1175,31 @@ export function assertStorageAvailable(): void {
   }
 }
 
+function isTransientPgConnectionError(error: any): boolean {
+  const code = String(error?.code || '');
+  const msg = String(error?.message || '');
+  return (
+    code === '57P01' ||
+    code === '57P02' ||
+    code === '57P03' ||
+    code === '08000' ||
+    code === '08003' ||
+    code === '08006' ||
+    code === 'ECONNRESET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'EPIPE' ||
+    msg.includes('Connection terminated') ||
+    msg.includes('terminating connection') ||
+    msg.includes('timeout exceeded') ||
+    msg.includes('Client has encountered a connection error') ||
+    msg.includes('Connection ended unexpectedly') ||
+    msg.includes('socket hang up')
+  );
+}
+
 /**
- * Helper to run a SQL query with automatic reconnection retry for cloud PostgreSQL instances
+ * Helper to run a SQL query with automatic reconnection retry for cloud/serverless PostgreSQL instances
  */
 export async function query<T extends QueryResultRow = any>(
   text: string,
@@ -825,27 +1233,19 @@ export async function query<T extends QueryResultRow = any>(
       return res;
     } catch (error: any) {
       const duration = Date.now() - start;
-      const isConnectionTerminated =
-        error.message?.includes('Connection terminated') ||
-        error.message?.includes('terminating connection') ||
-        error.message?.includes('timeout exceeded') ||
-        error.code === '57P01' ||
-        error.code === 'ECONNRESET' ||
-        error.code === 'ECONNREFUSED' ||
-        error.code === 'ETIMEDOUT';
-
-      if (isConnectionTerminated && attempts < maxAttempts) {
+      if (isTransientPgConnectionError(error) && attempts < maxAttempts) {
         console.warn(
-          `[DATABASE RETRY]: Conexão redefinida pelo PostgreSQL. Repetindo consulta (${attempts}/${maxAttempts})...`
+          `[DATABASE RETRY]: Conexão redefinida pelo PostgreSQL (${error?.code || 'transient'}). Repetindo consulta (${attempts}/${maxAttempts})...`
         );
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await new Promise((resolve) => setTimeout(resolve, 350));
         continue;
       }
 
       console.warn('[SQL QUERY NOTICE]:', {
         text: text.trim().slice(0, 80),
         duration: `${duration}ms`,
-        error: error instanceof Error ? error.message : error,
+        code: error?.code || null,
+        error: redactConnectionSecrets(error instanceof Error ? error.message : String(error)),
       });
       throw error;
     }
@@ -864,7 +1264,31 @@ export function mapPostgresError(error: any): Error & { statusCode?: number; err
   }
 
   const code = String(error?.code || '');
-  const msg = String(error?.message || '');
+  const msg = redactConnectionSecrets(String(error?.message || ''));
+  const lowerMsg = msg.toLowerCase();
+
+  // Supabase Supavisor / Pooler specific errors (PostgreSQL SQLSTATE XX000)
+  if (lowerMsg.includes('tenant or user not found')) {
+    const mapped = new Error(
+      'Projeto Supabase ou usuário do Pooler não encontrado (Tenant or user not found). Confirme se o projeto Supabase está ativo e se DATABASE_URL/POSTGRES_URL usa o usuário correto (postgres.<project-ref>) e a região exata do Pooler.'
+    );
+    (mapped as any).statusCode = 503;
+    (mapped as any).errorCode = 'DATABASE_AUTH_ERROR';
+    return mapped;
+  }
+
+  if (
+    lowerMsg.includes('circuit breaker open') ||
+    lowerMsg.includes('max client connections') ||
+    lowerMsg.includes('too many clients')
+  ) {
+    const mapped = new Error(
+      'O pool de conexões do Supabase/PostgreSQL atingiu o limite temporário de sessões simultâneas. Aguarde alguns segundos ou utilize a porta 6543 (Transaction Pooler) na string de conexão.'
+    );
+    (mapped as any).statusCode = 503;
+    (mapped as any).errorCode = 'DATABASE_QUOTA_EXCEEDED';
+    return mapped;
+  }
 
   const isQuotaOrLimitIssue =
     code === '53000' ||
@@ -876,10 +1300,26 @@ export function mapPostgresError(error: any): Error & { statusCode?: number; err
 
   if (isQuotaOrLimitIssue) {
     const mapped = new Error(
-      'O limite de cota ou conexões do banco de dados PostgreSQL (Neon/Vercel) foi atingido no plano atual. Acesse o painel do seu banco de dados (Neon ou Vercel Storage) para verificar o consumo de horas de computação/armazenamento ou atualizar o plano.'
+      'O limite de cota ou conexões do banco de dados PostgreSQL (Supabase/Vercel) foi atingido no plano atual. Verifique conexões ativas, uso de armazenamento ou utilize a URI do Transaction Pooler (porta 6543).'
     );
     (mapped as any).statusCode = 503;
     (mapped as any).errorCode = 'DATABASE_QUOTA_EXCEEDED';
+    return mapped;
+  }
+
+  const isSslIssue =
+    code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+    code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+    code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+    code === 'ERR_TLS_CERT_ALTNAME_INVALID' ||
+    /does not support ssl|ssl connection|tls/i.test(lowerMsg);
+
+  if (isSslIssue) {
+    const mapped = new Error(
+      'Falha na negociação SSL/TLS com o banco de dados PostgreSQL. Verifique as configurações de SSL ou a string de conexão do Supabase.'
+    );
+    (mapped as any).statusCode = 503;
+    (mapped as any).errorCode = 'DATABASE_SSL_ERROR';
     return mapped;
   }
 
@@ -889,19 +1329,26 @@ export function mapPostgresError(error: any): Error & { statusCode?: number; err
     code === 'EAI_AGAIN' ||
     code === 'ETIMEDOUT' ||
     code === 'ECONNRESET' ||
+    code === 'ENETUNREACH' ||
+    code === 'EHOSTUNREACH' ||
     code === '57P01' ||
+    code === '57P02' ||
+    code === '57P03' ||
     code === '08001' ||
+    code === '08003' ||
     code === '08006' ||
-    code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
-    code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
-    code === 'ERR_TLS_CERT_ALTNAME_INVALID' ||
     msg.includes('timeout exceeded') ||
     msg.includes('Connection terminated') ||
     msg.includes('no pg_hba.conf entry');
 
   if (isConnIssue) {
+    const resolution = resolveDatabaseConnectionConfig();
+    const directHint =
+      Boolean(process.env.VERCEL) && resolution.parsed?.provider === 'supabase-direct'
+        ? ' Dica Supabase na Vercel: prefira a string do Transaction/Session Pooler (*.pooler.supabase.com:6543) com suporte a IPv4.'
+        : '';
     const mapped = new Error(
-      'Não foi possível conectar ao banco de dados PostgreSQL. Verifique DATABASE_URL, rede e configurações de SSL no servidor.'
+      `Não foi possível conectar ao banco de dados PostgreSQL. Verifique DATABASE_URL / POSTGRES_URL, rede e disponibilidade do projeto Supabase.${directHint}`
     );
     (mapped as any).statusCode = 503;
     (mapped as any).errorCode = 'DATABASE_CONNECTION_ERROR';
@@ -910,7 +1357,7 @@ export function mapPostgresError(error: any): Error & { statusCode?: number; err
 
   if (code === '28P01' || code === '28000') {
     const mapped = new Error(
-      'Falha de autenticação no PostgreSQL. Verifique usuário e senha configurados em DATABASE_URL.'
+      'Falha de autenticação no PostgreSQL. Verifique usuário, senha (e caracteres especiais) configurados em DATABASE_URL / POSTGRES_URL.'
     );
     (mapped as any).statusCode = 503;
     (mapped as any).errorCode = 'DATABASE_AUTH_ERROR';
@@ -978,7 +1425,10 @@ export function mapPostgresError(error: any): Error & { statusCode?: number; err
     return mapped;
   }
 
-  return error instanceof Error ? error : new Error('Erro interno ao consultar o banco de dados.');
+  if (error instanceof Error) {
+    return error;
+  }
+  return new Error('Erro interno ao consultar o banco de dados.');
 }
 
 /**
@@ -993,9 +1443,33 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
     throw err;
   }
 
-  const client = await activePool.connect();
+  let client: PoolClient | null = null;
+  let began = false;
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      client = await activePool.connect();
+      await client.query('BEGIN');
+      began = true;
+      break;
+    } catch (err: any) {
+      if (client) {
+        client.release();
+        client = null;
+      }
+      if (isTransientPgConnectionError(err) && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (!client || !began) {
+    throw new Error('Não foi possível iniciar transação no PostgreSQL.');
+  }
+
   try {
-    await client.query('BEGIN');
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
@@ -1015,7 +1489,17 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
  * Ensures all IFCE Iventus PostgreSQL tables and migrations exist
  */
 export async function initPostgresSchema(): Promise<void> {
-  if (!isConfiguredWithRealDatabase || !sanitizedUrl) {
+  const resolution = resolveDatabaseConnectionConfig();
+  if (!resolution.configured) {
+    if (resolution.parseError) {
+      const err = new Error(
+        `Configuração de banco de dados inválida (${resolution.parseError}).`
+      );
+      (err as any).statusCode = 503;
+      (err as any).errorCode = 'DATABASE_INVALID_URL';
+      logDatabaseError('DATABASE INIT ERROR', err);
+      throw err;
+    }
     if (!isProductionEnvironment()) {
       console.log(
         '[DATABASE INFO]: Modo preview/desenvolvimento local sem DATABASE_URL. Configure DATABASE_URL no .env ou no Vercel para persistência real em PostgreSQL.'
@@ -1030,11 +1514,15 @@ export async function initPostgresSchema(): Promise<void> {
   try {
     const quickSchemaCheck = await activePool.query<{
       has_evento_log: string | null;
+      has_certificado: string | null;
+      has_feedback: string | null;
       has_co_org: boolean;
       has_status_presenca: boolean;
     }>(`
       SELECT
         to_regclass('public.evento_log')::text AS has_evento_log,
+        to_regclass('public.certificado')::text AS has_certificado,
+        to_regclass('public.feedback_evento')::text AS has_feedback,
         EXISTS (
           SELECT 1 FROM information_schema.columns
           WHERE table_schema = 'public' AND table_name = 'evento' AND column_name = 'co_organizadores_ids'
@@ -1046,18 +1534,19 @@ export async function initPostgresSchema(): Promise<void> {
     `);
 
     const row = quickSchemaCheck.rows[0];
-    if (row?.has_evento_log && row?.has_co_org && row?.has_status_presenca) {
+    if (
+      row?.has_evento_log &&
+      row?.has_certificado &&
+      row?.has_feedback &&
+      row?.has_co_org &&
+      row?.has_status_presenca
+    ) {
       schemaInitialized = true;
       return;
     }
   } catch (err: any) {
-    const mapped = mapPostgresError(err);
-    console.error('[DATABASE INIT ERROR]:', {
-      code: err?.code,
-      errorCode: mapped.errorCode,
-      message: err?.message,
-    });
-    throw mapped;
+    logDatabaseError('DATABASE INIT ERROR', err);
+    throw mapPostgresError(err);
   }
 
   const createAndMigrateSQL = `
@@ -1345,6 +1834,7 @@ export async function initPostgresSchema(): Promise<void> {
     const initialAdminEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
     const initialAdminPassword = process.env.INITIAL_ADMIN_PASSWORD?.trim();
     const initialAdminName = process.env.INITIAL_ADMIN_NAME?.trim() || 'Administrador IFCE Iventus';
+    const initialAdminMatricula = process.env.INITIAL_ADMIN_MATRICULA?.trim() || null;
 
     if (initialAdminEmail && initialAdminPassword && initialAdminPassword.length >= 8) {
       const adminCountRes = await activePool.query<{ total: number }>(
@@ -1357,7 +1847,7 @@ export async function initPostgresSchema(): Promise<void> {
             nome, email, senha_hash, matricula, perfil, status_conta, email_verificado, email_verificado_em
           ) VALUES ($1, $2, $3, $4, 'ADMINISTRADOR', 'ATIVO', TRUE, CURRENT_TIMESTAMP)
           ON CONFLICT (email) DO NOTHING`,
-          [initialAdminName, initialAdminEmail, hash, 'ADM-001']
+          [initialAdminName, initialAdminEmail, hash, initialAdminMatricula]
         );
         console.log('[DATABASE INIT]: Administrador inicial configurado via variáveis de ambiente.');
       }
@@ -1466,24 +1956,18 @@ export async function initPostgresSchema(): Promise<void> {
     schemaInitialized = true;
     console.log('[DATABASE INIT]: Schema PostgreSQL verificado com sucesso.');
   } catch (err: any) {
-    const mapped = mapPostgresError(err);
-    console.error('[DATABASE INIT ERROR]:', {
-      code: err?.code,
-      errorCode: mapped.errorCode,
-      message: err?.message,
-    });
-    throw mapped;
+    logDatabaseError('DATABASE INIT ERROR', err);
+    throw mapPostgresError(err);
   }
 }
-
-let schemaPromise: Promise<void> | null = null;
 
 /**
  * Ensures PostgreSQL schema/migrations run once per serverless/server lifecycle before queries.
  */
 export async function ensurePostgresSchema(): Promise<void> {
   assertStorageAvailable();
-  if (!isConfiguredWithRealDatabase || schemaInitialized) return;
+  const resolution = resolveDatabaseConnectionConfig();
+  if (!resolution.configured || schemaInitialized) return;
   if (!schemaPromise) {
     schemaPromise = initPostgresSchema().finally(() => {
       if (!schemaInitialized) {

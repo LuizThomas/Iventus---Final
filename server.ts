@@ -15,7 +15,14 @@ async function startServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  await initPostgresSchema();
+  try {
+    await initPostgresSchema();
+  } catch (err: any) {
+    console.error(
+      '[SERVER DB BOOTSTRAP WARNING]: Falha ao inicializar schema PostgreSQL na inicialização. O servidor permanecerá ativo para diagnósticos (/api/health):',
+      err?.message || err
+    );
+  }
 
   // Mount consolidated API router (exact same handlers as Vercel serverless /api/index.ts)
   app.use('/api', apiRouter);

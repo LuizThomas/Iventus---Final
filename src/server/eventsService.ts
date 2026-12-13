@@ -173,6 +173,7 @@ function removeInMemoryEventCascade(eventoId: number): void {
 
 export async function purgeExpiredClosedEvents(): Promise<void> {
   if (isConfiguredWithRealDatabase) {
+    await ensurePostgresSchema();
     await query(
       `DELETE FROM evento
        WHERE status IN ('ENCERRADO', 'CANCELADO')
