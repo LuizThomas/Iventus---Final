@@ -331,10 +331,10 @@ Escolha a ação mais útil para executar na interface:
     : cleanMessage;
 
   let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
-  let activeModel = 'gemini-4-hydrogen';
+  let activeModel = 'gemini-3.5-flash-lite';
   const modelCandidates: Array<{ model: string; useThinkingLow: boolean }> = [
-    { model: 'gemini-4-hydrogen', useThinkingLow: true },
     { model: 'gemini-3.5-flash-lite', useThinkingLow: false },
+    { model: 'gemini-4-hydrogen', useThinkingLow: true },
   ];
 
   const responseSchema = {
@@ -409,15 +409,15 @@ Escolha a ação mais útil para executar na interface:
     } catch (upstreamErr: any) {
       const classified = classifyGeminiApiError(upstreamErr);
       lastClassified = classified;
-      console.warn(
-        `[Edu AI] Model ${candidate.model} failed with ${classified.errorCode} (HTTP ${classified.statusCode})`
-      );
 
       // Auth/key errors will fail across all models immediately; transient 503/429 can fail over to the next cloud model
       if (classified.errorCode === 'GEMINI_AUTH_ERROR' || !hasNextModel) {
+        console.warn(
+          `[Edu AI] Model ${candidate.model} failed with ${classified.errorCode} (HTTP ${classified.statusCode})`
+        );
         break;
       }
-      await sleep(300);
+      await sleep(250);
     }
   }
 
