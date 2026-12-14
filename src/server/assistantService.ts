@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { getWorkspaceDataForUser } from './eventsService.js';
 import { Usuario } from '../types/index.js';
 import { calculateUserGamification } from '../utils/gamification.js';
@@ -137,6 +137,30 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function resolveGeminiApiKey(): string {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GEMINI_KEY,
+    process.env.VITE_GEMINI_API_KEY,
+  ];
+
+  for (const raw of candidates) {
+    if (typeof raw !== 'string') continue;
+    const cleaned = raw.trim().replace(/^["']|["']$/g, '').trim();
+    if (cleaned && cleaned !== 'MY_GEMINI_API_KEY') {
+      return cleaned;
+    }
+  }
+
+  return '';
+}
+
+export function isAssistantConfigured(): boolean {
+  return Boolean(resolveGeminiApiKey());
+}
+
 export async function askLdsAssistant(
   user: Omit<Usuario, 'senha_hash'>,
   input: {
@@ -145,8 +169,8 @@ export async function askLdsAssistant(
     history?: AssistantHistoryMessage[];
   }
 ): Promise<AssistantReplyResult> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = resolveGeminiApiKey();
+  if (!apiKey) {
     const err = new Error(
       'A integração de IA não está configurada no servidor no momento. Os comandos locais do Edu continuam disponíveis normalmente.'
     );
@@ -307,80 +331,101 @@ Escolha a ação mais útil para executar na interface:
     : cleanMessage;
 
   let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
-  const maxAttempts = 2;
+  let activeModel = 'gemini-4-hydrogen';
+  const modelCandidates: Array<{ model: string; useThinkingLow: boolean }> = [
+    { model: 'gemini-4-hydrogen', useThinkingLow: true },
+    { model: 'gemini-3.5-flash-lite', useThinkingLow: false },
+  ];
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+  const responseSchema = {
+    type: Type.OBJECT,
+    properties: {
+      reply: {
+        type: Type.STRING,
+        description: 'Resposta clara em Português do Brasil para o usuário.',
+      },
+      actionType: {
+        type: Type.STRING,
+        description:
+          'Uma entre: NONE, NAVIGATE, INSCRIBE_EVENT, OPEN_EVENT_DETAILS, OPEN_CREATE_EVENT, OPEN_ATTENDANCE, LIST_OPEN_EVENTS, DOWNLOAD_CERTIFICATE',
+      },
+      targetTab: {
+        type: Type.STRING,
+        description: 'Aba de destino quando actionType for NAVIGATE ou DOWNLOAD_CERTIFICATE.',
+      },
+      eventId: {
+        type: Type.INTEGER,
+        description: 'ID numérico do evento quando aplicável.',
+      },
+      eventTitle: {
+        type: Type.STRING,
+        description: 'Título do evento relacionado quando aplicável.',
+      },
+      certificateId: {
+        type: Type.INTEGER,
+        description: 'ID do certificado quando actionType for DOWNLOAD_CERTIFICATE.',
+      },
+      copilot: {
+        type: Type.OBJECT,
+        description:
+          'Preencha apenas para professores/admins pedindo descrição persuasiva, cronograma ou capa.',
+        properties: {
+          kind: {
+            type: Type.STRING,
+            description: 'Uma entre: NONE, DESCRIPTION, SCHEDULE, COVER',
+          },
+          title: { type: Type.STRING },
+          tipoEvento: { type: Type.STRING },
+          categoria: { type: Type.STRING },
+          content: { type: Type.STRING },
+        },
+      },
+    },
+    required: ['reply', 'actionType'],
+  };
+
+  let lastClassified: ClassifiedGeminiError | null = null;
+
+  for (let idx = 0; idx < modelCandidates.length; idx += 1) {
+    const candidate = modelCandidates[idx];
+    const hasNextModel = idx < modelCandidates.length - 1;
+
     try {
       response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: candidate.model,
         contents: promptContent,
         config: {
           systemInstruction,
           responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              reply: {
-                type: Type.STRING,
-                description: 'Resposta clara em Português do Brasil para o usuário.',
-              },
-              actionType: {
-                type: Type.STRING,
-                description:
-                  'Uma entre: NONE, NAVIGATE, INSCRIBE_EVENT, OPEN_EVENT_DETAILS, OPEN_CREATE_EVENT, OPEN_ATTENDANCE, LIST_OPEN_EVENTS, DOWNLOAD_CERTIFICATE',
-              },
-              targetTab: {
-                type: Type.STRING,
-                description:
-                  'Aba de destino quando actionType for NAVIGATE ou DOWNLOAD_CERTIFICATE.',
-              },
-              eventId: {
-                type: Type.INTEGER,
-                description: 'ID numérico do evento quando aplicável.',
-              },
-              eventTitle: {
-                type: Type.STRING,
-                description: 'Título do evento relacionado quando aplicável.',
-              },
-              certificateId: {
-                type: Type.INTEGER,
-                description: 'ID do certificado quando actionType for DOWNLOAD_CERTIFICATE.',
-              },
-              copilot: {
-                type: Type.OBJECT,
-                description:
-                  'Preencha apenas para professores/admins pedindo descrição persuasiva, cronograma ou capa.',
-                properties: {
-                  kind: {
-                    type: Type.STRING,
-                    description: 'Uma entre: NONE, DESCRIPTION, SCHEDULE, COVER',
-                  },
-                  title: { type: Type.STRING },
-                  tipoEvento: { type: Type.STRING },
-                  categoria: { type: Type.STRING },
-                  content: { type: Type.STRING },
-                },
-              },
-            },
-            required: ['reply', 'actionType'],
-          },
+          responseSchema,
+          ...(candidate.useThinkingLow
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
         },
       });
+      activeModel = candidate.model;
+      lastClassified = null;
       break;
     } catch (upstreamErr: any) {
       const classified = classifyGeminiApiError(upstreamErr);
-      if (classified.retryable && attempt < maxAttempts) {
-        await sleep(650 * attempt);
-        continue;
-      }
+      lastClassified = classified;
       console.warn(
-        `[Edu AI] Upstream error classified as ${classified.errorCode} (HTTP ${classified.statusCode})`
+        `[Edu AI] Model ${candidate.model} failed with ${classified.errorCode} (HTTP ${classified.statusCode})`
       );
-      const friendlyErr = new Error(classified.message);
-      (friendlyErr as any).statusCode = classified.statusCode;
-      (friendlyErr as any).errorCode = classified.errorCode;
-      throw friendlyErr;
+
+      // Auth/key errors will fail across all models immediately; transient 503/429 can fail over to the next cloud model
+      if (classified.errorCode === 'GEMINI_AUTH_ERROR' || !hasNextModel) {
+        break;
+      }
+      await sleep(300);
     }
+  }
+
+  if (!response && lastClassified) {
+    const friendlyErr = new Error(lastClassified.message);
+    (friendlyErr as any).statusCode = lastClassified.statusCode;
+    (friendlyErr as any).errorCode = lastClassified.errorCode;
+    throw friendlyErr;
   }
 
   const rawText = (response?.text ?? '').trim();
@@ -433,6 +478,6 @@ Escolha a ação mais útil para executar na interface:
         : undefined,
     },
     copilot,
-    model: 'gemini-4-hydrogen',
+    model: activeModel,
   };
 }

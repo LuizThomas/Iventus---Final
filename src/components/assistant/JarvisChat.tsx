@@ -980,34 +980,20 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
     setIsOpen(true);
   };
 
-  const renderCompactHeaderAvatar = (showPortrait: boolean) => {
-    if (!showPortrait || avatarImgFailed) {
-      return (
-        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-700 border border-emerald-500/50 dark:border-emerald-400/40 flex items-center justify-center shrink-0 shadow-sm transition-all duration-300">
-          {faceIconFailed ? (
-            <JarvisLogoMark className="w-5 h-5 sm:w-6 sm:h-6" />
-          ) : (
-            <img
-              src={JARVIS_FACE_ICON}
-              alt="Edu"
-              referrerPolicy="no-referrer"
-              onError={() => setFaceIconFailed(true)}
-              className="w-5 h-5 sm:w-6 sm:h-6 object-contain"
-            />
-          )}
-        </div>
-      );
-    }
-
+  const renderCompactHeaderAvatar = () => {
     return (
-      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-b from-slate-200 to-slate-300 dark:from-slate-800 dark:to-slate-900 border border-emerald-500/45 dark:border-emerald-400/35 overflow-hidden shrink-0 shadow-sm transition-all duration-300">
-        <img
-          src={JARVIS_FULLBODY_AVATAR}
-          alt="Avatar Edu"
-          referrerPolicy="no-referrer"
-          onError={() => setAvatarImgFailed(true)}
-          className="w-full h-full object-cover object-top scale-[1.35] translate-y-0.5"
-        />
+      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 border border-emerald-400/50 ring-1 ring-white/15 flex items-center justify-center shrink-0 shadow-sm transition-all duration-300">
+        {faceIconFailed ? (
+          <JarvisLogoMark className="w-5 h-5 sm:w-6 sm:h-6" />
+        ) : (
+          <img
+            src={JARVIS_FACE_ICON}
+            alt="Edu"
+            referrerPolicy="no-referrer"
+            onError={() => setFaceIconFailed(true)}
+            className="w-5 h-5 sm:w-6 sm:h-6 object-contain drop-shadow-xs"
+          />
+        )}
       </div>
     );
   };
@@ -1361,7 +1347,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             {/* Polished Workspace Header */}
             <header className="px-3 sm:px-6 lg:px-7 py-2.5 sm:py-3.5 border-b border-slate-200 dark:border-white/10 bg-slate-50/95 dark:bg-slate-900/85 flex items-center justify-between gap-2 sm:gap-4 shrink-0">
               <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-                {renderCompactHeaderAvatar(hasUserInteracted)}
+                {renderCompactHeaderAvatar()}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="font-display text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
@@ -1524,7 +1510,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                               : 'w-full sm:max-w-[88%]'
                           }`}
                         >
-                          {!isUser && renderCompactHeaderAvatar(true)}
+                          {!isUser && renderCompactHeaderAvatar()}
                           <div
                             className={`rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm leading-relaxed break-words [overflow-wrap:anywhere] min-w-0 ${
                               isUser
@@ -1660,7 +1646,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
             {/* Compact Header */}
             <header className="px-3.5 sm:px-4 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50/95 dark:bg-slate-900/85 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                {renderCompactHeaderAvatar(true)}
+                {renderCompactHeaderAvatar()}
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 sm:gap-2">
                     <h2 className="font-display text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none shrink-0">
@@ -1725,7 +1711,7 @@ export const JarvisChat: React.FC<JarvisChatProps> = ({
                         isUser ? 'max-w-[90%] justify-end' : 'max-w-full'
                       }`}
                     >
-                      {!isUser && renderCompactHeaderAvatar(true)}
+                      {!isUser && renderCompactHeaderAvatar()}
                       <div
                         className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed break-words [overflow-wrap:anywhere] min-w-0 ${
                           isUser

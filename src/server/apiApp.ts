@@ -50,7 +50,7 @@ import {
   updateEvent,
   validateCertificateCode,
 } from './eventsService.js';
-import { askLdsAssistant } from './assistantService.js';
+import { askLdsAssistant, isAssistantConfigured } from './assistantService.js';
 
 function sendError(res: Response, err: any, fallbackMessage: string) {
   const normalized =
@@ -167,6 +167,7 @@ apiRouter.get('/health', async (_req: Request, res: Response) => {
     emailProvider: getConfiguredEmailProvider(),
     demoMode: isDemoModeEnabled(),
     authSecretConfigured: isAuthSecretConfigured(),
+    aiConfigured: isAssistantConfigured(),
     timestamp: new Date().toISOString(),
   });
 });
